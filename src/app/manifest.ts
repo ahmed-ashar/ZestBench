@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "ZestBench — Free All-in-One Browser Tools",
     short_name: "ZestBench",
     description:
-      `${tools.length} free browser-based utilities for CSS, mockups, images, content, and everyday web workflows. No sign-up, no uploads.`,
+      `${tools.length} free browser tools including 18 online compilers with Code Visualizer, CSS generators, PDF utilities, dev helpers, and private image editors.`,
     start_url: "/",
     display: "standalone",
     background_color: "#fafafa",

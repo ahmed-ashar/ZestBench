@@ -3,22 +3,26 @@ import { ToolDirectory } from "@/components/tool-directory";
 import { categoryInfo, tools, type ToolCategory } from "@/lib/tools";
 
 export const metadata: Metadata = {
-  title: "All Tools",
-  description:
-    `Browse ${tools.length} free browser-based tools for CSS gradients, grainy mesh gradients, clip-path shapes, screenshot beautifiers, social mockups, favicons, image compression, resizing, cropping, and filters.`,
+  title: `All ${tools.length} Free Tools & Online Compilers`,
+  description: `Browse all ${tools.length} free browser tools on ZestBench: 18 online compilers (Python, HTML/CSS/JS, SQL, JS, C, C++, Java, Go, Rust) with Code Visualizer, CSS generators, JSON/JWT/Regex dev tools, PDF utilities, QR generator, and image editors.`,
   keywords: [
+    "free online compilers",
+    "python online compiler",
+    "code visualizer",
+    "sql online editor",
+    "html css js editor",
     "free css generators",
-    "image tools",
-    "browser tools",
-    "favicon generator",
-    "social post generator",
-    "screenshot beautifier",
+    "json formatter",
+    "merge pdf online",
+    "qr code generator",
     "image compressor",
+    "screenshot beautifier",
+    "browser developer tools",
   ],
   alternates: { canonical: "/tools" },
   openGraph: {
-    title: "All Tools · ZestBench",
-    description: `${tools.length} free design and image tools that run entirely in your browser.`,
+    title: `All ${tools.length} Tools · ZestBench`,
+    description: `${tools.length} free online compilers, CSS, dev, PDF, and image tools in your browser.`,
     url: "/tools",
     type: "website",
   },

@@ -7,8 +7,8 @@ import { SITE_HANDLE, SITE_NAME, siteUrl } from "@/lib/site";
 import { tools } from "@/lib/tools";
 import "./globals.css";
 
-const title = `${SITE_NAME} — Free All-in-One Browser Tools Suite`;
-const description = `${tools.length} fast, local-first browser utilities: CSS generators, screenshot beautifier, social mockups, image editors, content helpers, and everyday web tools. No accounts, no uploads.`;
+const title = `${SITE_NAME} — 57 Free Online Compilers, CSS, PDF, Dev & Image Tools`;
+const description = `${tools.length} free browser-ready tools: 18 online compilers (Python, C, C++, Java, JavaScript, SQL, HTML) with step-by-step Code Visualizer, CSS generators, JSON/JWT/Regex dev utilities, PDF merger & splitter, QR code generator, and private image editors.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -21,22 +21,31 @@ export const metadata: Metadata = {
   authors: [{ name: SITE_NAME }],
   creator: SITE_NAME,
   keywords: [
-    "online tools",
-    "browser utilities",
-    "all in one tools",
-    "web design tools",
-    "css generator",
+    "zestbench",
+    "free online tools",
+    "online compiler",
+    "python online compiler",
+    "code visualizer",
+    "html css js online editor",
+    "sql online compiler",
+    "c online compiler",
+    "cpp online compiler",
+    "java online compiler",
+    "javascript online compiler",
+    "json formatter",
+    "jwt decoder",
+    "regex tester",
+    "diff checker",
+    "merge pdf online",
+    "pdf to images",
+    "qr code generator",
+    "wcag contrast checker",
+    "tailwind palette generator",
+    "css gradient generator",
     "mesh gradient generator",
     "screenshot beautifier",
-    "social mockup generator",
     "image compressor",
-    "image resizer",
-    "clip path generator",
-    "gradient generator",
-    "favicon generator",
-    "social post generator",
-    "placeholder image",
-    "lorem ipsum generator",
+    "browser developer tools",
   ],
   alternates: { canonical: "/" },
   openGraph: {
