@@ -115,10 +115,12 @@ export function SiteHeader() {
           : "border-line/60 bg-bg/85 backdrop-blur-sm",
       )}
     >
-      <div ref={megaRef} className="container-fb relative flex h-[70px] items-center gap-3">
-        <Wordmark />
+      <div ref={megaRef} className="container-fb relative flex h-[70px] min-w-0 items-center gap-2 xl:gap-3">
+        <div className="shrink-0">
+          <Wordmark />
+        </div>
 
-        <nav className="ml-3 hidden items-center gap-1 lg:flex" aria-label="Primary">
+        <nav className="ml-1 hidden min-w-0 items-center gap-0.5 lg:flex xl:ml-3 xl:gap-1" aria-label="Primary">
           <div
             className="relative"
             onMouseEnter={openMegaHover}
@@ -140,7 +142,7 @@ export function SiteHeader() {
               aria-expanded={megaOpen}
               aria-haspopup="true"
               className={cn(
-                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[13.5px] font-semibold transition-colors",
+                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition-colors xl:px-3 xl:text-[13.5px]",
                 megaOpen
                   ? "bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300"
                   : "text-ink hover:bg-panel-2",
@@ -301,7 +303,7 @@ export function SiteHeader() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "nav-link whitespace-nowrap !px-3 !text-[13.5px]",
+                  "nav-link whitespace-nowrap !px-2.5 !text-[13px] xl:!px-3 xl:!text-[13.5px]",
                   active && "!bg-panel-2 !text-ink",
                 )}
               >
@@ -311,7 +313,7 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 xl:gap-2">
           <div className="hidden sm:block">
             <SearchDialog />
           </div>
@@ -321,7 +323,7 @@ export function SiteHeader() {
           <ThemeToggle />
           <Link
             href="/tools"
-            className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-600 px-3.5 font-heading text-xs font-bold text-white shadow-sm shadow-brand-600/20 transition hover:-translate-y-0.5 hover:bg-brand-700 md:inline-flex"
+            className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-600 px-3 font-heading text-xs font-bold text-white shadow-sm shadow-brand-600/20 transition hover:-translate-y-0.5 hover:bg-brand-700 md:inline-flex xl:px-3.5"
           >
             Browse {tools.length} tools
             <ArrowUpRight className="h-3.5 w-3.5" />

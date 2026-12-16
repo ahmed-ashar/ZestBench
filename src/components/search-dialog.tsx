@@ -87,8 +87,8 @@ export function SearchDialog({ compact = false }: { compact?: boolean }) {
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "group flex items-center gap-2 rounded-xl border border-line bg-panel-2 px-3 py-2 text-left transition-colors hover:border-line-strong hover:bg-panel",
-          compact ? "h-9 w-9 justify-center !p-0" : "w-full max-w-[230px]",
+          "group flex items-center gap-2 rounded-xl border border-line bg-panel-2 px-2.5 py-2 text-left transition-colors hover:border-line-strong hover:bg-panel xl:px-3",
+          compact ? "h-9 w-9 justify-center !p-0" : "w-[170px] xl:w-[220px]",
         )}
         aria-label="Search tools"
       >
