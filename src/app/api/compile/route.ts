@@ -75,46 +75,55 @@ async function runJudge0(languageId: number, code: string, stdin: string): Promi
 
 async function runWandbox(compiler: string, code: string, stdin: string): Promise<CompileResult> {
   const started = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 16_000);
-  try {
-    const res = await fetch("https://wandbox.org/api/compile.json", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        compiler,
-        code,
-        stdin,
-      }),
-      signal: controller.signal,
-      cache: "no-store",
-    });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 18_000);
+    try {
+      const res = await fetch("https://wandbox.org/api/compile.json", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          compiler,
+          code,
+          stdin,
+        }),
+        signal: controller.signal,
+        cache: "no-store",
+      });
 
-    if (!res.ok) {
-      throw new Error(`Wandbox HTTP ${res.status}`);
+      if (!res.ok) {
+        throw new Error(`Wandbox HTTP ${res.status}`);
+      }
+
+      const data = (await res.json()) as {
+        status?: string;
+        program_output?: string;
+        program_error?: string;
+        compiler_output?: string;
+        compiler_error?: string;
+      };
+
+      const errText = `${data.program_error ?? ""} ${data.compiler_error ?? ""}`;
+      if (attempt === 0 && (data.status === "126" || /crun:|catatonit:/i.test(errText))) {
+        await new Promise((r) => setTimeout(r, 450));
+        continue;
+      }
+
+      const exitCode = Number(data.status ?? "0");
+      return {
+        stdout: data.program_output ?? "",
+        stderr: data.program_error ?? "",
+        compileOutput: [data.compiler_error, data.compiler_output].filter(Boolean).join("\n"),
+        status: exitCode === 0 ? "Accepted" : `Exited with code ${exitCode}`,
+        exitCode: Number.isFinite(exitCode) ? exitCode : 1,
+        timeMs: Date.now() - started,
+        engine: "Wandbox",
+      };
+    } finally {
+      clearTimeout(timer);
     }
-
-    const data = (await res.json()) as {
-      status?: string;
-      program_output?: string;
-      program_error?: string;
-      compiler_output?: string;
-      compiler_error?: string;
-    };
-
-    const exitCode = Number(data.status ?? "0");
-    return {
-      stdout: data.program_output ?? "",
-      stderr: data.program_error ?? "",
-      compileOutput: [data.compiler_error, data.compiler_output].filter(Boolean).join("\n"),
-      status: exitCode === 0 ? "Accepted" : `Exited with code ${exitCode}`,
-      exitCode: Number.isFinite(exitCode) ? exitCode : 1,
-      timeMs: Date.now() - started,
-      engine: "Wandbox",
-    };
-  } finally {
-    clearTimeout(timer);
   }
+  throw new Error("Wandbox execution retry failed");
 }
 
 export async function POST(req: Request) {

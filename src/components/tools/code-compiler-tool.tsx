@@ -7,16 +7,26 @@ import {
   Cpu,
   Download,
   Eraser,
+  Eye,
+  History,
+  Maximize2,
+  Minimize2,
   Play,
   RotateCcw,
+  Share2,
   Terminal,
+  Upload,
   XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CodeVisualizerPanel } from "@/components/tools/code-visualizer-panel";
 import { CompilerSwitcherBar } from "@/components/tools/compiler-nav";
 import { CopyButton, Segmented, Spinner, useToast } from "@/components/ui";
+import { buildShareUrl, readShareFromHash } from "@/lib/code-share";
 import { getCompilerBySlug } from "@/lib/compilers";
+import { visualizeJavaScript } from "@/lib/js-visualizer";
 import { cn, copyText, downloadText } from "@/lib/utils";
+import { VISUALIZABLE_SLUGS, type VisualizeResponse } from "@/lib/visualizer-types";
 
 type RunOutput = {
   stdout: string;
@@ -27,6 +37,14 @@ type RunOutput = {
   timeMs?: number;
   memoryKb?: number;
   engine: string;
+};
+
+type HistoryItem = {
+  id: number;
+  at: string;
+  code: string;
+  stdin: string;
+  output: RunOutput;
 };
 
 function formatArg(arg: unknown): string {
@@ -90,6 +108,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const spec = getCompilerBySlug(slug);
   const toast = useToast();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [code, setCode] = useState(spec?.examples[0]?.code ?? "");
   const [stdin, setStdin] = useState(spec?.examples[0]?.stdin ?? "");
@@ -98,32 +117,111 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const [editorDark, setEditorDark] = useState(true);
   const [jsRuntime, setJsRuntime] = useState<"browser" | "node">("browser");
   const [running, setRunning] = useState(false);
+  const [visualizing, setVisualizing] = useState(false);
   const [output, setOutput] = useState<RunOutput | null>(null);
+  const [trace, setTrace] = useState<VisualizeResponse | null>(null);
   const [networkError, setNetworkError] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [hydrated, setHydrated] = useState(false);
 
+  const canVisualize = spec ? VISUALIZABLE_SLUGS.has(spec.slug) : false;
+
+  // Load shared link OR localStorage draft on mount / slug change
   useEffect(() => {
     if (!spec) return;
+    setOutput(null);
+    setTrace(null);
+    setNetworkError(null);
+    setHistory([]);
+    setShowHistory(false);
+
+    const shared = readShareFromHash();
+    if (shared && typeof shared.code === "string") {
+      setCode(shared.code);
+      setStdin(shared.stdin ?? "");
+      setActiveExample(-1);
+      setHydrated(true);
+      return;
+    }
+
+    try {
+      const saved = window.localStorage.getItem(`zb:compiler:${spec.slug}`);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { code?: string; stdin?: string };
+        if (typeof parsed.code === "string" && parsed.code.trim()) {
+          setCode(parsed.code);
+          setStdin(parsed.stdin ?? "");
+          setActiveExample(-1);
+          setHydrated(true);
+          return;
+        }
+      }
+    } catch {
+      // ignore storage failures
+    }
+
     setCode(spec.examples[0]?.code ?? "");
     setStdin(spec.examples[0]?.stdin ?? "");
     setActiveExample(0);
-    setOutput(null);
-    setNetworkError(null);
+    setHydrated(true);
   }, [spec]);
+
+  // Auto-save draft to localStorage
+  useEffect(() => {
+    if (!spec || !hydrated) return;
+    const t = setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          `zb:compiler:${spec.slug}`,
+          JSON.stringify({ code, stdin }),
+        );
+      } catch {
+        // ignore quota errors
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [spec, hydrated, code, stdin]);
+
+  // Escape exits fullscreen
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fullscreen]);
 
   const lineNumbers = useMemo(() => {
     const count = Math.max(1, code.split("\n").length);
     return Array.from({ length: count }, (_, i) => i + 1);
   }, [code]);
 
+  const pushHistory = useCallback((runCode: string, runStdin: string, runOut: RunOutput) => {
+    const now = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    setHistory((prev) => [
+      { id: Date.now(), at: now, code: runCode, stdin: runStdin, output: runOut },
+      ...prev.slice(0, 7),
+    ]);
+  }, []);
+
   const handleRun = useCallback(async () => {
-    if (!spec || running) return;
+    if (!spec || running || visualizing) return;
     setRunning(true);
     setNetworkError(null);
+    setTrace(null);
 
     try {
       if (spec.supportsBrowserSandbox && jsRuntime === "browser") {
         const res = await runBrowserJs(code);
         setOutput(res);
+        pushHistory(code, stdin, res);
         return;
       }
 
@@ -139,12 +237,74 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         return;
       }
       setOutput(data);
+      pushHistory(code, stdin, data);
     } catch (err) {
       setNetworkError(err instanceof Error ? err.message : "Network error while executing code.");
     } finally {
       setRunning(false);
     }
-  }, [spec, running, jsRuntime, code, stdin]);
+  }, [spec, running, visualizing, jsRuntime, code, stdin, pushHistory]);
+
+  const handleVisualize = useCallback(async () => {
+    if (!spec || !canVisualize || visualizing || running) return;
+    setVisualizing(true);
+    setNetworkError(null);
+
+    try {
+      if (spec.slug === "javascript-online-compiler") {
+        const jsTrace = await visualizeJavaScript(code);
+        setTrace(jsTrace);
+        return;
+      }
+
+      const res = await fetch("/api/visualize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: spec.slug, code, stdin }),
+      });
+
+      const data = (await res.json()) as VisualizeResponse;
+      if (!res.ok) {
+        setNetworkError(data.error || `Visualizer error (HTTP ${res.status})`);
+        return;
+      }
+      setTrace(data);
+    } catch (err) {
+      setNetworkError(
+        err instanceof Error ? err.message : "Network error while building execution trace.",
+      );
+    } finally {
+      setVisualizing(false);
+    }
+  }, [spec, canVisualize, visualizing, running, code, stdin]);
+
+  const handleShare = async () => {
+    const shareUrl = buildShareUrl({ code, stdin });
+    if (!shareUrl) return;
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", shareUrl);
+    }
+    const ok = await copyText(shareUrl);
+    toast(ok ? "Shareable code link copied!" : "Updated URL hash — copy from address bar");
+  };
+
+  const handleFileUpload = (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 200_000) {
+      toast("File is larger than 200 KB");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setCode(reader.result);
+        setTrace(null);
+        setActiveExample(-1);
+        toast(`Loaded ${file.name}`);
+      }
+    };
+    reader.readAsText(file);
+  };
 
   if (!spec) {
     return (
@@ -181,7 +341,13 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     setCode(ex.code);
     setStdin(ex.stdin ?? "");
     setOutput(null);
+    setTrace(null);
     setNetworkError(null);
+    try {
+      window.localStorage.removeItem(`zb:compiler:${spec.slug}`);
+    } catch {
+      // ignore
+    }
   };
 
   const combinedOutputText = output
@@ -189,12 +355,17 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     : "";
 
   return (
-    <div className="space-y-4">
-      <CompilerSwitcherBar activeSlug={spec.slug} />
+    <div className={cn("space-y-4", fullscreen && "fixed inset-0 z-50 flex flex-col bg-bg p-3 sm:p-4")}>
+      {!fullscreen ? <CompilerSwitcherBar activeSlug={spec.slug} /> : null}
 
-      <section className="overflow-hidden rounded-2xl border border-line bg-panel shadow-soft">
+      <section
+        className={cn(
+          "overflow-hidden rounded-2xl border border-line bg-panel shadow-soft",
+          fullscreen && "flex min-h-0 flex-1 flex-col",
+        )}
+      >
         {/* Studio Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel-2/70 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line bg-panel-2/70 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1 font-mono text-[12px] font-bold text-ink">
               <span
@@ -219,7 +390,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* Example selector */}
             <div className="flex flex-wrap items-center gap-1">
               {spec.examples.map((ex, idx) => (
@@ -239,7 +410,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               ))}
             </div>
 
-            <div className="hidden h-5 w-px bg-line sm:block" />
+            <div className="hidden h-5 w-px bg-line xl:block" />
 
             <button
               type="button"
@@ -247,7 +418,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               onClick={() => setEditorDark((v) => !v)}
               title="Toggle editor surface"
             >
-              {editorDark ? "Dark IDE" : "Light IDE"}
+              {editorDark ? "Dark" : "Light"}
             </button>
 
             <select
@@ -262,240 +433,400 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               <option value={16}>16px</option>
             </select>
 
+            <button
+              type="button"
+              className="icon-btn h-8 w-8"
+              onClick={() => fileInputRef.current?.click()}
+              title="Open local source file"
+              aria-label="Open local source file"
+            >
+              <Upload className="h-3.5 w-3.5" />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".py,.js,.ts,.c,.cpp,.h,.java,.cs,.php,.go,.rs,.swift,.kt,.rb,.r,.R,.scala,.dart,.txt"
+              className="hidden"
+              onChange={(e) => {
+                handleFileUpload(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+
             <CopyButton text={code} label="Copy" />
 
             <button
               type="button"
-              className="btn btn-sm"
+              className="icon-btn h-8 w-8"
               onClick={() => {
                 downloadText(code, spec.filename, "text/plain");
                 toast(`Downloaded ${spec.filename}`);
               }}
+              title={`Download ${spec.filename}`}
+              aria-label={`Download ${spec.filename}`}
             >
-              <Download className="h-3.5 w-3.5" /> Save
+              <Download className="h-3.5 w-3.5" />
             </button>
 
             <button
               type="button"
+              className="btn btn-sm"
+              onClick={handleShare}
+              title="Copy shareable link with code"
+            >
+              <Share2 className="h-3.5 w-3.5" /> Share
+            </button>
+
+            {history.length > 0 ? (
+              <button
+                type="button"
+                className={cn(
+                  "btn btn-sm",
+                  showHistory && "!border-brand-500 !text-brand-600 dark:!text-brand-300",
+                )}
+                onClick={() => setShowHistory((v) => !v)}
+                title="Recent runs"
+              >
+                <History className="h-3.5 w-3.5" /> {history.length}
+              </button>
+            ) : null}
+
+            <button
+              type="button"
               className="icon-btn h-8 w-8"
-              onClick={() => selectExample(activeExample)}
-              title="Reset example"
-              aria-label="Reset example"
+              onClick={() => selectExample(0)}
+              title="Reset to starter code"
+              aria-label="Reset to starter code"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
 
             <button
               type="button"
+              className="icon-btn h-8 w-8"
+              onClick={() => setFullscreen((v) => !v)}
+              title={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen IDE"}
+              aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen IDE"}
+            >
+              {fullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" />
+              )}
+            </button>
+
+            {canVisualize ? (
+              <button
+                type="button"
+                onClick={handleVisualize}
+                disabled={visualizing || running}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 font-heading text-xs font-bold transition disabled:opacity-60",
+                  trace
+                    ? "border-brand-500 bg-brand-500/15 text-brand-700 dark:text-brand-200"
+                    : "border-brand-500/50 bg-panel text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-500/15",
+                )}
+                title="Step through code line-by-line and inspect variables"
+              >
+                {visualizing ? (
+                  <Spinner className="h-3.5 w-3.5" />
+                ) : (
+                  <Eye className="h-3.5 w-3.5" />
+                )}
+                {visualizing ? "Tracing…" : "Visualize"}
+              </button>
+            ) : null}
+
+            <button
+              type="button"
               onClick={handleRun}
-              disabled={running}
+              disabled={running || visualizing}
               className="inline-flex h-9 items-center gap-2 rounded-xl bg-brand-600 px-4 font-heading text-xs font-bold text-white shadow-sm shadow-brand-600/25 transition hover:bg-brand-700 disabled:opacity-60"
             >
-              {running ? <Spinner className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+              {running ? (
+                <Spinner className="h-3.5 w-3.5" />
+              ) : (
+                <Play className="h-3.5 w-3.5 fill-current" />
+              )}
               {running ? "Running…" : "Run Code"}
             </button>
           </div>
         </div>
 
-        {/* Split IDE & Output Console */}
-        <div className="grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
-          {/* Code Editor */}
-          <div
-            className={cn(
-              "relative flex min-h-[430px] border-b border-line lg:border-b-0 lg:border-r",
-              editorDark ? "bg-[#0f1117] text-zinc-100" : "bg-white text-zinc-900",
-            )}
-          >
-            {/* Line gutter */}
-            <div
-              aria-hidden="true"
-              className={cn(
-                "select-none border-r px-3 py-4 text-right font-mono leading-[1.6]",
-                editorDark
-                  ? "border-zinc-800 bg-[#0b0d12] text-zinc-500"
-                  : "border-zinc-200 bg-zinc-50 text-zinc-400",
-              )}
-              style={{ fontSize }}
-            >
-              {lineNumbers.map((num) => (
-                <div key={num}>{num}</div>
-              ))}
+        {/* Collapsible Run History Bar */}
+        {showHistory && history.length > 0 ? (
+          <div className="border-b border-line bg-panel-2/60 px-4 py-2.5">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-muted">
+                Recent runs (click to restore)
+              </span>
+              <button
+                type="button"
+                className="text-[11px] font-semibold text-muted hover:text-ink"
+                onClick={() => setShowHistory(false)}
+              >
+                Close
+              </button>
             </div>
-
-            <textarea
-              ref={textareaRef}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              onKeyDown={handleKeyDown}
-              spellCheck={false}
-              autoCapitalize="off"
-              autoCorrect="off"
-              aria-label={`${spec.name} source code editor`}
-              className={cn(
-                "w-full flex-1 resize-none bg-transparent p-4 font-mono leading-[1.6] outline-none",
-                editorDark
-                  ? "text-zinc-100 placeholder:text-zinc-600"
-                  : "text-zinc-900 placeholder:text-zinc-400",
-              )}
-              style={{ fontSize, minHeight: 430 }}
-              placeholder={`Write your ${spec.shortName} code here...`}
-            />
-          </div>
-
-          {/* Right Panel: Output + Stdin */}
-          <div className="flex flex-col bg-panel">
-            {/* Console Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel-2/60 px-4 py-2.5">
-              <div className="flex items-center gap-2">
-                <Terminal className="h-4 w-4 text-brand-500" />
-                <span className="text-[12px] font-extrabold text-ink">Output Console</span>
-                {output ? (
+            <div className="flex flex-wrap gap-2">
+              {history.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setCode(item.code);
+                    setStdin(item.stdin);
+                    setOutput(item.output);
+                    setTrace(null);
+                    setShowHistory(false);
+                    toast(`Restored run from ${item.at}`);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-[11px] transition hover:border-brand-500/50"
+                >
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold",
-                      output.exitCode === 0
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                        : "bg-red-500/15 text-red-600 dark:text-red-300",
+                      "h-2 w-2 rounded-full",
+                      item.output.exitCode === 0 ? "bg-emerald-500" : "bg-red-500",
                     )}
-                  >
-                    {output.exitCode === 0 ? (
-                      <CheckCircle2 className="h-3 w-3" />
-                    ) : (
-                      <XCircle className="h-3 w-3" />
-                    )}
-                    {output.status}
+                  />
+                  <span className="font-mono font-bold text-ink">{item.at}</span>
+                  <span className="text-muted">
+                    {item.output.timeMs ? `${item.output.timeMs}ms` : item.output.status}
                   </span>
-                ) : null}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Either Interactive Step-by-Step Visualizer OR Split IDE & Output Console */}
+        {trace ? (
+          <div className={cn(fullscreen && "min-h-0 flex-1 overflow-auto")}>
+            <CodeVisualizerPanel
+              code={code}
+              filename={spec.filename}
+              trace={trace}
+              onClose={() => setTrace(null)}
+            />
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]",
+              fullscreen && "min-h-0 flex-1",
+            )}
+          >
+            {/* Code Editor */}
+            <div
+              className={cn(
+                "relative flex min-h-[430px] border-b border-line lg:border-b-0 lg:border-r",
+                editorDark ? "bg-[#0f1117] text-zinc-100" : "bg-white text-zinc-900",
+                fullscreen && "min-h-0 overflow-auto",
+              )}
+            >
+              {/* Line gutter */}
+              <div
+                aria-hidden="true"
+                className={cn(
+                  "select-none border-r px-3 py-4 text-right font-mono leading-[1.6]",
+                  editorDark
+                    ? "border-zinc-800 bg-[#0b0d12] text-zinc-500"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-400",
+                )}
+                style={{ fontSize }}
+              >
+                {lineNumbers.map((num) => (
+                  <div key={num}>{num}</div>
+                ))}
               </div>
 
-              <div className="flex items-center gap-1.5">
-                {combinedOutputText ? (
+              <textarea
+                ref={textareaRef}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                onKeyDown={handleKeyDown}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                aria-label={`${spec.name} source code editor`}
+                className={cn(
+                  "w-full flex-1 resize-none bg-transparent p-4 font-mono leading-[1.6] outline-none",
+                  editorDark
+                    ? "text-zinc-100 placeholder:text-zinc-600"
+                    : "text-zinc-900 placeholder:text-zinc-400",
+                )}
+                style={{ fontSize, minHeight: fullscreen ? "100%" : 430 }}
+                placeholder={`Write your ${spec.shortName} code here...`}
+              />
+            </div>
+
+            {/* Right Panel: Output + Stdin */}
+            <div className={cn("flex flex-col bg-panel", fullscreen && "min-h-0")}>
+              {/* Console Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel-2/60 px-4 py-2.5">
+                <div className="flex items-center gap-2">
+                  <Terminal className="h-4 w-4 text-brand-500" />
+                  <span className="text-[12px] font-extrabold text-ink">Output Console</span>
+                  {output ? (
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold",
+                        output.exitCode === 0
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "bg-red-500/15 text-red-600 dark:text-red-300",
+                      )}
+                    >
+                      {output.exitCode === 0 ? (
+                        <CheckCircle2 className="h-3 w-3" />
+                      ) : (
+                        <XCircle className="h-3 w-3" />
+                      )}
+                      {output.status}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {combinedOutputText ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={async () => {
+                        await copyText(combinedOutputText);
+                        toast("Copied output");
+                      }}
+                    >
+                      <Copy className="h-3 w-3" /> Copy
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={async () => {
-                      await copyText(combinedOutputText);
-                      toast("Copied output");
+                    onClick={() => {
+                      setOutput(null);
+                      setNetworkError(null);
                     }}
                   >
-                    <Copy className="h-3 w-3" /> Copy
+                    <Eraser className="h-3 w-3" /> Clear
                   </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setOutput(null);
-                    setNetworkError(null);
-                  }}
-                >
-                  <Eraser className="h-3 w-3" /> Clear
-                </button>
+                </div>
               </div>
-            </div>
 
-            {/* Output Body */}
-            <div className="flex-1 overflow-auto bg-[#111215] p-4 font-mono text-[13px] leading-relaxed text-zinc-100 min-h-[260px]">
-              {running ? (
-                <div className="flex items-center gap-2.5 text-zinc-400">
-                  <Spinner className="h-4 w-4 text-brand-400" />
-                  <span>Compiling and executing {spec.filename}…</span>
-                </div>
-              ) : networkError ? (
-                <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
-                  <p className="font-bold">Execution Error</p>
-                  <p className="mt-1 whitespace-pre-wrap">{networkError}</p>
-                </div>
-              ) : output ? (
-                <div className="space-y-3">
-                  {output.compileOutput ? (
-                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                        Compiler Output
+              {/* Output Body */}
+              <div className="min-h-[260px] flex-1 overflow-auto bg-[#111215] p-4 font-mono text-[13px] leading-relaxed text-zinc-100">
+                {running || visualizing ? (
+                  <div className="flex items-center gap-2.5 text-zinc-400">
+                    <Spinner className="h-4 w-4 text-brand-400" />
+                    <span>
+                      {visualizing
+                        ? `Building step-by-step trace for ${spec.filename}…`
+                        : `Compiling and executing ${spec.filename}…`}
+                    </span>
+                  </div>
+                ) : networkError ? (
+                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
+                    <p className="font-bold">Execution Error</p>
+                    <p className="mt-1 whitespace-pre-wrap">{networkError}</p>
+                  </div>
+                ) : output ? (
+                  <div className="space-y-3">
+                    {output.compileOutput ? (
+                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                          Compiler Output
+                        </p>
+                        <pre className="whitespace-pre-wrap break-words">
+                          {output.compileOutput}
+                        </pre>
+                      </div>
+                    ) : null}
+
+                    {output.stdout ? (
+                      <pre className="whitespace-pre-wrap break-words text-emerald-300">
+                        {output.stdout}
+                      </pre>
+                    ) : null}
+
+                    {output.stderr ? (
+                      <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
+                        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
+                          Standard Error
+                        </p>
+                        <pre className="whitespace-pre-wrap break-words">{output.stderr}</pre>
+                      </div>
+                    ) : null}
+
+                    {!output.stdout && !output.stderr && !output.compileOutput ? (
+                      <p className="text-xs italic text-zinc-400">
+                        Program exited cleanly with no stdout output.
                       </p>
-                      <pre className="whitespace-pre-wrap break-words">{output.compileOutput}</pre>
-                    </div>
-                  ) : null}
-
-                  {output.stdout ? (
-                    <pre className="whitespace-pre-wrap break-words text-emerald-300">
-                      {output.stdout}
-                    </pre>
-                  ) : null}
-
-                  {output.stderr ? (
-                    <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
-                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
-                        Standard Error
-                      </p>
-                      <pre className="whitespace-pre-wrap break-words">{output.stderr}</pre>
-                    </div>
-                  ) : null}
-
-                  {!output.stdout && !output.stderr && !output.compileOutput ? (
-                    <p className="text-xs italic text-zinc-400">
-                      Program exited cleanly with no stdout output.
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="flex h-full flex-col items-center justify-center py-10 text-center text-zinc-400">
+                    <Play className="h-6 w-6 text-brand-400 opacity-80" />
+                    <p className="mt-2 text-xs font-semibold text-zinc-200">
+                      Click “Run Code”{canVisualize ? " or “Visualize”" : ""} (Ctrl + Enter)
                     </p>
+                    <p className="mt-1 max-w-[36ch] text-[11px] text-zinc-400">
+                      {canVisualize
+                        ? "Run for instant console output, or click Visualize to step through execution line-by-line and watch variables update."
+                        : "Output, diagnostics, and runtime metrics will appear here."}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Metrics Bar */}
+              {output ? (
+                <div className="flex flex-wrap items-center gap-4 border-t border-zinc-800 bg-[#0c0d10] px-4 py-2 font-mono text-[10.5px] text-zinc-400">
+                  {typeof output.timeMs === "number" ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3 w-3 text-brand-400" /> {output.timeMs} ms
+                    </span>
                   ) : null}
+                  {typeof output.memoryKb === "number" ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Cpu className="h-3 w-3 text-brand-400" />{" "}
+                      {(output.memoryKb / 1024).toFixed(1)} MB
+                    </span>
+                  ) : null}
+                  <span className="ml-auto text-zinc-500">Engine: {output.engine}</span>
                 </div>
-              ) : (
-                <div className="flex h-full flex-col items-center justify-center py-10 text-center text-zinc-400">
-                  <Play className="h-6 w-6 text-brand-400 opacity-80" />
-                  <p className="mt-2 text-xs font-semibold text-zinc-200">
-                    Click “Run Code” or press Ctrl + Enter
-                  </p>
-                  <p className="mt-1 text-[11px] text-zinc-400">
-                    Output, diagnostics, and runtime metrics will appear here.
-                  </p>
+              ) : null}
+
+              {/* Stdin Input Box */}
+              <div className="border-t border-line bg-panel-2/60 p-3.5">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label
+                    htmlFor={`stdin-${spec.slug}`}
+                    className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted"
+                  >
+                    Standard Input (stdin)
+                  </label>
+                  <span className="font-mono text-[10px] text-muted">
+                    Passed to input() / scanf() / Scanner
+                  </span>
                 </div>
-              )}
-            </div>
-
-            {/* Metrics Bar */}
-            {output ? (
-              <div className="flex flex-wrap items-center gap-4 border-t border-zinc-800 bg-[#0c0d10] px-4 py-2 font-mono text-[10.5px] text-zinc-400">
-                {typeof output.timeMs === "number" ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3 w-3 text-brand-400" /> {output.timeMs} ms
-                  </span>
-                ) : null}
-                {typeof output.memoryKb === "number" ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Cpu className="h-3 w-3 text-brand-400" /> {(output.memoryKb / 1024).toFixed(1)} MB
-                  </span>
-                ) : null}
-                <span className="ml-auto text-zinc-500">Engine: {output.engine}</span>
+                <textarea
+                  id={`stdin-${spec.slug}`}
+                  rows={3}
+                  value={stdin}
+                  onChange={(e) => setStdin(e.target.value)}
+                  placeholder="Optional input values (one per line)..."
+                  className="input min-h-[68px] resize-y py-2 font-mono text-[12px]"
+                />
               </div>
-            ) : null}
-
-            {/* Stdin Input Box */}
-            <div className="border-t border-line bg-panel-2/60 p-3.5">
-              <div className="mb-1.5 flex items-center justify-between">
-                <label
-                  htmlFor={`stdin-${spec.slug}`}
-                  className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted"
-                >
-                  Standard Input (stdin)
-                </label>
-                <span className="font-mono text-[10px] text-muted">
-                  Passed to input() / scanf() / Scanner
-                </span>
-              </div>
-              <textarea
-                id={`stdin-${spec.slug}`}
-                rows={3}
-                value={stdin}
-                onChange={(e) => setStdin(e.target.value)}
-                placeholder="Optional input values (one per line)..."
-                className="input min-h-[68px] resize-y py-2 font-mono text-[12px]"
-              />
             </div>
           </div>
-        </div>
+        )}
 
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-panel-2 px-4 py-2.5 text-[11px] text-muted">
-          <span>Shortcut: Ctrl+Enter / ⌘+Enter to Run · Tab inserts 4 spaces</span>
+          <span>
+            Shortcut: Ctrl+Enter to Run · Auto-saved locally
+            {canVisualize ? " · Step-by-step Visualizer ready" : ""}
+          </span>
           <span>ZestBench {spec.shortName} Studio</span>
         </div>
       </section>

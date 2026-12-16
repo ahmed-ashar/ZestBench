@@ -3,9 +3,12 @@
 import {
   Download,
   Eraser,
+  Maximize2,
+  Minimize2,
   Monitor,
   Play,
   RotateCcw,
+  Share2,
   Smartphone,
   Tablet,
   Terminal,
@@ -13,7 +16,8 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CompilerSwitcherBar } from "@/components/tools/compiler-nav";
 import { CopyButton, Toggle, useToast } from "@/components/ui";
-import { cn, downloadText } from "@/lib/utils";
+import { buildShareUrl, readShareFromHash } from "@/lib/code-share";
+import { cn, copyText, downloadText } from "@/lib/utils";
 
 type WebTemplate = {
   label: string;
@@ -236,6 +240,33 @@ export function HtmlOnlineEditorTool() {
   const [runCounter, setRunCounter] = useState(0);
   const [doc, setDoc] = useState(() => buildSrcDoc(TEMPLATES[0].html, TEMPLATES[0].css, TEMPLATES[0].js));
   const [logs, setLogs] = useState<ConsoleEntry[]>([]);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    const shared = readShareFromHash();
+    if (shared && (shared.html || shared.css || shared.js)) {
+      setHtml(shared.html ?? "");
+      setCss(shared.css ?? "");
+      setJs(shared.js ?? "");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fullscreen]);
+
+  const handleShare = async () => {
+    const url = buildShareUrl({ html, css, js });
+    if (!url) return;
+    window.history.replaceState(null, "", url);
+    const ok = await copyText(url);
+    toast(ok ? "Shareable HTML/CSS/JS link copied!" : "URL hash updated");
+  };
 
   const runPreview = useCallback(() => {
     setLogs([]);
@@ -298,10 +329,15 @@ ${js}
     viewport === "mobile" ? "375px" : viewport === "tablet" ? "768px" : "100%";
 
   return (
-    <div className="space-y-4">
-      <CompilerSwitcherBar activeSlug="html-online-editor" />
+    <div className={cn("space-y-4", fullscreen && "fixed inset-0 z-50 flex flex-col bg-bg p-3 sm:p-4")}>
+      {!fullscreen ? <CompilerSwitcherBar activeSlug="html-online-editor" /> : null}
 
-      <section className="overflow-hidden rounded-2xl border border-line bg-panel shadow-soft">
+      <section
+        className={cn(
+          "overflow-hidden rounded-2xl border border-line bg-panel shadow-soft",
+          fullscreen && "flex min-h-0 flex-1 flex-col",
+        )}
+      >
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel-2/70 px-4 py-3">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -364,11 +400,29 @@ ${js}
 
             <button
               type="button"
+              className="btn btn-sm"
+              onClick={handleShare}
+              title="Copy shareable link"
+            >
+              <Share2 className="h-3.5 w-3.5" /> Share
+            </button>
+
+            <button
+              type="button"
               className="icon-btn h-8 w-8"
               onClick={() => applyTemplate(TEMPLATES[0])}
               title="Reset"
             >
               <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              className="icon-btn h-8 w-8"
+              onClick={() => setFullscreen((v) => !v)}
+              title={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen"}
+            >
+              {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             </button>
 
             <button
@@ -382,7 +436,7 @@ ${js}
         </div>
 
         {/* Split Editor + Live Preview */}
-        <div className="grid lg:grid-cols-2">
+        <div className={cn("grid lg:grid-cols-2", fullscreen && "min-h-0 flex-1")}>
           {/* Code pane */}
           <div className="flex flex-col border-b border-line bg-[#0f1117] lg:border-b-0 lg:border-r">
             <textarea

@@ -1423,7 +1423,7 @@ export const tools: Tool[] = [
   {
     slug: "python-online-compiler",
     name: "Python Online Compiler",
-    tagline: "Write and run Python 3.12 code online with stdin support, starter examples, and instant console output.",
+    tagline: "Write, run, and step-by-step visualize Python 3.12 code with live call stack, variables, and stdin.",
     description:
       "Free online Python 3 compiler and editor in ZestBench. Run Python scripts, test algorithms with standard input, and download .py files with zero setup.",
     category: "Online Compilers",
@@ -1519,7 +1519,7 @@ export const tools: Tool[] = [
   {
     slug: "javascript-online-compiler",
     name: "JavaScript Online Compiler",
-    tagline: "Execute modern ES2024 JavaScript instantly in your browser sandbox or on Node.js 22.",
+    tagline: "Run and step-by-step visualize ES2024 JavaScript locally in your browser or on Node.js 22.",
     description:
       "Write and run JavaScript online with instant zero-latency browser sandbox execution or Node.js 22 runtime, async/await support, and clean console output.",
     category: "Online Compilers",
@@ -1574,7 +1574,7 @@ export const tools: Tool[] = [
   {
     slug: "c-online-compiler",
     name: "C Online Compiler",
-    tagline: "Compile and run C programs with GCC 14.1, stdin support, and fast compiler diagnostics.",
+    tagline: "Compile, run, and visualize C programs step-by-step with GCC 14.1, variables inspector, and stdin.",
     description:
       "Free online C compiler powered by GCC 14. Write, compile, and test C programs with pointers, stdio, standard input, and instant console output.",
     category: "Online Compilers",
@@ -1601,7 +1601,7 @@ export const tools: Tool[] = [
   {
     slug: "cpp-online-compiler",
     name: "C++ Online Compiler",
-    tagline: "Compile and execute modern C++ code with G++ 14.1, STL containers, and stdin support.",
+    tagline: "Compile, run, and visualize modern C++ code with G++ 14.1, STL containers, and stdin support.",
     description:
       "Online C++ compiler with G++ 14 and full STL support (vector, map, algorithm). Test competitive programming solutions and C++ classes directly in your browser.",
     category: "Online Compilers",
@@ -1628,7 +1628,7 @@ export const tools: Tool[] = [
   {
     slug: "java-online-compiler",
     name: "Java Online Compiler",
-    tagline: "Write, compile, and run Java (JDK 17) programs online with Scanner stdin support.",
+    tagline: "Compile, run, and visualize Java (JDK 17) programs online with variable tracing and Scanner stdin.",
     description:
       "Free online Java compiler running OpenJDK 17. Test classes, Collections, Streams, and Scanner input straight from your browser.",
     category: "Online Compilers",

@@ -1,0 +1,459 @@
+"use client";
+
+import {
+  AlertTriangle,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  CornerDownRight,
+  Layers,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  Terminal,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { TraceValue, VisualizeResponse } from "@/lib/visualizer-types";
+import { cn } from "@/lib/utils";
+
+function ValueRenderer({ info }: { info: TraceValue }) {
+  const { val, type } = info;
+
+  if (Array.isArray(val)) {
+    if (val.length === 0) {
+      return <span className="font-mono text-xs text-muted">[] (empty)</span>;
+    }
+    return (
+      <div className="mt-1.5 flex flex-wrap gap-1">
+        {val.map((item, idx) => (
+          <div
+            key={idx}
+            className="flex flex-col items-center rounded-lg border border-line bg-panel px-2 py-1 font-mono"
+          >
+            <span className="text-[9px] text-muted">[{idx}]</span>
+            <span className="text-[11.5px] font-bold text-ink">
+              {typeof item === "object" && item !== null ? JSON.stringify(item) : String(item)}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (val !== null && typeof val === "object") {
+    const entries = Object.entries(val as Record<string, unknown>);
+    if (entries.length === 0) {
+      return <span className="font-mono text-xs text-muted">{"{}"}</span>;
+    }
+    return (
+      <div className="mt-1.5 grid gap-1 sm:grid-cols-2">
+        {entries.map(([k, v]) => (
+          <div
+            key={k}
+            className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2 py-1 font-mono text-[11px]"
+          >
+            <span className="truncate font-semibold text-brand-600 dark:text-brand-300">{k}</span>
+            <span className="truncate text-ink">
+              {typeof v === "object" && v !== null ? JSON.stringify(v) : String(v)}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (type === "str" || type === "string") {
+    return (
+      <span className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300">
+        &quot;{String(val)}&quot;
+      </span>
+    );
+  }
+
+  if (val === null) {
+    return <span className="font-mono text-xs italic text-muted">None / null</span>;
+  }
+
+  return <span className="font-mono text-xs font-bold text-ink">{String(val)}</span>;
+}
+
+export function CodeVisualizerPanel({
+  code,
+  filename,
+  trace,
+  onClose,
+}: {
+  code: string;
+  filename: string;
+  trace: VisualizeResponse;
+  onClose: () => void;
+}) {
+  const [stepIdx, setStepIdx] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [speedMs, setSpeedMs] = useState(750);
+  const activeLineRef = useRef<HTMLDivElement>(null);
+
+  const steps = trace.steps;
+  const total = steps.length;
+  const current = steps[Math.min(stepIdx, Math.max(0, total - 1))];
+  const previous = stepIdx > 0 ? steps[stepIdx - 1] : null;
+  const lines = useMemo(() => code.split("\n"), [code]);
+
+  useEffect(() => {
+    setStepIdx(0);
+    setPlaying(false);
+  }, [trace]);
+
+  useEffect(() => {
+    if (!playing || total <= 1) return;
+    const timer = setInterval(() => {
+      setStepIdx((cur) => {
+        if (cur >= total - 1) {
+          setPlaying(false);
+          return cur;
+        }
+        return cur + 1;
+      });
+    }, speedMs);
+    return () => clearInterval(timer);
+  }, [playing, speedMs, total]);
+
+  useEffect(() => {
+    activeLineRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [stepIdx]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+      if (e.key === "ArrowRight") {
+        setPlaying(false);
+        setStepIdx((c) => Math.min(total - 1, c + 1));
+      } else if (e.key === "ArrowLeft") {
+        setPlaying(false);
+        setStepIdx((c) => Math.max(0, c - 1));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [total]);
+
+  // Compute changed variable keys per frame compared to previous step
+  const prevLocalsMap = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!previous) return map;
+    for (const frame of previous.stack) {
+      for (const [k, v] of Object.entries(frame.locals)) {
+        map.set(`${frame.func}:${k}`, JSON.stringify(v.val));
+      }
+    }
+    return map;
+  }, [previous]);
+
+  if (total === 0) {
+    return (
+      <div className="border-t border-line bg-panel p-6">
+        <div className="flex items-center justify-between">
+          <p className="font-heading text-sm font-bold text-ink">Execution Visualizer</p>
+          <button type="button" className="btn btn-sm" onClick={onClose}>
+            <X className="h-3.5 w-3.5" /> Back to Editor
+          </button>
+        </div>
+        <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 font-mono text-xs text-red-600 dark:text-red-300">
+          {trace.error || "No execution steps could be captured for this program."}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="border-t border-line bg-bg">
+      {/* Playback Controls Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel-2/80 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            className="icon-btn h-8 w-8"
+            disabled={stepIdx === 0}
+            onClick={() => {
+              setPlaying(false);
+              setStepIdx(0);
+            }}
+            title="First step"
+          >
+            <SkipBack className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={stepIdx === 0}
+            onClick={() => {
+              setPlaying(false);
+              setStepIdx((c) => Math.max(0, c - 1));
+            }}
+          >
+            <ChevronLeft className="h-3.5 w-3.5" /> Prev
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-600 px-3 font-heading text-xs font-bold text-white shadow-xs transition hover:bg-brand-700"
+            onClick={() => {
+              if (stepIdx >= total - 1) setStepIdx(0);
+              setPlaying((p) => !p);
+            }}
+          >
+            {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+            {playing ? "Pause" : "Auto-Step"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={stepIdx >= total - 1}
+            onClick={() => {
+              setPlaying(false);
+              setStepIdx((c) => Math.min(total - 1, c + 1));
+            }}
+          >
+            Next <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            className="icon-btn h-8 w-8"
+            disabled={stepIdx >= total - 1}
+            onClick={() => {
+              setPlaying(false);
+              setStepIdx(total - 1);
+            }}
+            title="Last step"
+          >
+            <SkipForward className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Step Scrubber */}
+        <div className="flex min-w-[200px] flex-1 items-center gap-3 sm:max-w-md">
+          <span className="shrink-0 font-mono text-[11px] font-bold text-ink">
+            Step {stepIdx + 1} / {total}
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, total - 1)}
+            value={stepIdx}
+            onChange={(e) => {
+              setPlaying(false);
+              setStepIdx(Number(e.target.value));
+            }}
+            aria-label="Execution step scrubber"
+            className="range flex-1"
+          />
+        </div>
+
+        {/* Speed + Event + Exit */}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Playback speed"
+            value={speedMs}
+            onChange={(e) => setSpeedMs(Number(e.target.value))}
+            className="h-8 rounded-lg border border-line bg-panel px-2 font-mono text-[11px] font-semibold text-ink outline-none"
+          >
+            <option value={1300}>0.5×</option>
+            <option value={750}>1×</option>
+            <option value={350}>2×</option>
+          </select>
+
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase",
+              current.event === "exception"
+                ? "bg-red-500/15 text-red-600 dark:text-red-300"
+                : current.event === "return"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : current.event === "call"
+                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                    : "bg-brand-500/15 text-brand-700 dark:text-brand-300",
+            )}
+          >
+            {current.event} · L{current.line}
+          </span>
+
+          <button type="button" className="btn btn-sm" onClick={onClose}>
+            <X className="h-3.5 w-3.5" /> Edit Code
+          </button>
+        </div>
+      </div>
+
+      {/* Main Split: Synchronized Line Viewer + Stack/Variables/Stdout */}
+      <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        {/* Left: Synchronized Code Execution View */}
+        <div className="max-h-[480px] overflow-auto border-b border-line bg-[#0f1117] py-3 font-mono text-[13px] lg:border-b-0 lg:border-r">
+          <div className="mb-2 flex items-center justify-between px-4 text-[10.5px] text-zinc-400">
+            <span>{filename} — Live Execution Trace</span>
+            <span>{trace.engine}</span>
+          </div>
+          {lines.map((lineText, idx) => {
+            const lineNum = idx + 1;
+            const isActive = current.line === lineNum;
+            const isPrev = previous?.line === lineNum && !isActive;
+            return (
+              <div
+                key={lineNum}
+                ref={isActive ? activeLineRef : undefined}
+                className={cn(
+                  "flex items-start gap-3 px-4 py-0.5 transition-colors",
+                  isActive && "border-l-[3px] border-brand-500 bg-brand-500/20 text-white",
+                  isPrev && "bg-zinc-800/45 text-zinc-300",
+                  !isActive && !isPrev && "text-zinc-300",
+                )}
+              >
+                <span className="flex w-10 shrink-0 items-center justify-end gap-1 select-none text-right text-[11px] text-zinc-500">
+                  {isActive ? (
+                    <ArrowRight className="h-3.5 w-3.5 text-brand-400" />
+                  ) : null}
+                  {lineNum}
+                </span>
+                <pre className="whitespace-pre-wrap break-all leading-[1.6]">
+                  {lineText || " "}
+                </pre>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Right: Call Stack, Variables & Incremental Stdout */}
+        <div className="flex max-h-[480px] flex-col overflow-auto bg-panel">
+          <div className="flex-1 space-y-4 p-4">
+            {/* Call Stack & Memory Frames */}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <h4 className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted">
+                  <Layers className="h-3.5 w-3.5 text-brand-500" />
+                  Frames &amp; Variables ({current.stack.length})
+                </h4>
+                {trace.truncated ? (
+                  <span className="font-mono text-[10px] text-amber-600 dark:text-amber-400">
+                    Capped at {total} steps
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="space-y-2.5">
+                {current.stack.map((frame, fIdx) => {
+                  const isTop = fIdx === current.stack.length - 1;
+                  const entries = Object.entries(frame.locals);
+                  return (
+                    <div
+                      key={`${frame.func}-${fIdx}`}
+                      className={cn(
+                        "rounded-xl border p-3 transition",
+                        isTop
+                          ? "border-brand-500/50 bg-brand-50/40 dark:bg-brand-500/10"
+                          : "border-line bg-panel-2/60",
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-extrabold text-ink">
+                          {frame.func}()
+                        </span>
+                        <span className="rounded bg-panel px-1.5 py-0.5 font-mono text-[10px] text-muted">
+                          line {frame.line}
+                        </span>
+                      </div>
+
+                      {entries.length === 0 ? (
+                        <p className="mt-2 font-mono text-[11px] italic text-muted">
+                          No local variables yet
+                        </p>
+                      ) : (
+                        <div className="mt-2.5 space-y-2">
+                          {entries.map(([varName, info]) => {
+                            const prevSerialized = prevLocalsMap.get(`${frame.func}:${varName}`);
+                            const curSerialized = JSON.stringify(info.val);
+                            const changed =
+                              stepIdx > 0 && prevSerialized !== curSerialized;
+                            return (
+                              <div
+                                key={varName}
+                                className={cn(
+                                  "rounded-lg border px-2.5 py-2 transition",
+                                  changed
+                                    ? "border-brand-500/60 bg-panel shadow-xs"
+                                    : "border-line bg-panel-2/60",
+                                )}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-mono text-xs font-bold text-ink">
+                                      {varName}
+                                    </span>
+                                    <span className="rounded bg-panel-2 px-1.5 py-0.5 font-mono text-[9.5px] text-muted">
+                                      {info.type}
+                                    </span>
+                                    {changed ? (
+                                      <span className="rounded-full bg-brand-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-brand-700 dark:text-brand-300">
+                                        updated
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  {!Array.isArray(info.val) &&
+                                  (info.val === null || typeof info.val !== "object") ? (
+                                    <ValueRenderer info={info} />
+                                  ) : null}
+                                </div>
+                                {Array.isArray(info.val) ||
+                                (info.val !== null && typeof info.val === "object") ? (
+                                  <ValueRenderer info={info} />
+                                ) : null}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Return value banner */}
+            {current.event === "return" && current.ret !== undefined ? (
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 font-mono text-xs text-emerald-700 dark:text-emerald-300">
+                <CornerDownRight className="h-4 w-4 shrink-0" />
+                <span>
+                  <strong>Return value:</strong>{" "}
+                  {typeof current.ret === "object"
+                    ? JSON.stringify(current.ret)
+                    : String(current.ret)}
+                </span>
+              </div>
+            ) : null}
+
+            {/* Exception / Error banner */}
+            {current.error || trace.error ? (
+              <div className="flex items-start gap-2 rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2.5 font-mono text-xs text-red-600 dark:text-red-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span className="whitespace-pre-wrap">{current.error || trace.error}</span>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Step-by-step Stdout Console */}
+          <div className="border-t border-line bg-[#111215] p-3.5 text-zinc-100">
+            <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
+              <Terminal className="h-3.5 w-3.5 text-brand-400" /> Output at Step {stepIdx + 1}
+            </div>
+            <pre className="max-h-[110px] overflow-auto whitespace-pre-wrap font-mono text-xs text-emerald-300">
+              {current.stdout || "(no output printed yet)"}
+            </pre>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-panel-2 px-4 py-2 text-[11px] text-muted">
+        <span>Tip: Use ← and → arrow keys to step backward &amp; forward</span>
+        <span>Real runtime state trace · ZestBench Visualizer</span>
+      </div>
+    </div>
+  );
+}

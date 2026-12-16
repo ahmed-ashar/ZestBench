@@ -53,7 +53,7 @@ export const CODE_COMPILERS: Record<string, CompilerSpec> = {
     version: "Python 3.12",
     accent: ["#2563eb", "#3b82f6"],
     judge0Id: 100,
-    wandboxCompiler: "cpython-head",
+    wandboxCompiler: "cpython-3.12.16",
     examples: [
       {
         label: "Hello & Fibonacci",
@@ -216,7 +216,7 @@ for (const res of [divide(42, 7), divide(10, 0)]) {
     version: "GCC 14.1",
     accent: ["#475569", "#64748b"],
     judge0Id: 103,
-    wandboxCompiler: "gcc-head-c",
+    wandboxCompiler: "gcc-13.2.0-c",
     examples: [
       {
         label: "Hello & Loops",
@@ -277,7 +277,7 @@ int main(void) {
     version: "G++ 14.1",
     accent: ["#1d4ed8", "#2563eb"],
     judge0Id: 105,
-    wandboxCompiler: "gcc-head",
+    wandboxCompiler: "gcc-13.2.0",
     examples: [
       {
         label: "Vectors & Sort",

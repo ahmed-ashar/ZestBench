@@ -3,14 +3,19 @@
 import {
   Database,
   Download,
+  History,
+  Maximize2,
+  Minimize2,
   Play,
   RotateCcw,
+  Share2,
   Table2,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CompilerSwitcherBar } from "@/components/tools/compiler-nav";
 import { CopyButton, Spinner, useToast } from "@/components/ui";
-import { downloadText } from "@/lib/utils";
+import { buildShareUrl, readShareFromHash } from "@/lib/code-share";
+import { cn, copyText, downloadText } from "@/lib/utils";
 
 type QueryResultSet = {
   columns: string[];
@@ -137,6 +142,18 @@ export function SqlOnlineCompilerTool() {
   const [queryError, setQueryError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>("Ready");
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [queryHistory, setQueryHistory] = useState<string[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fullscreen]);
 
   const executeQuery = useCallback((sqlText: string, db?: SqlJsDatabase | null) => {
     const target = db ?? dbRef.current;
@@ -149,6 +166,9 @@ export function SqlOnlineCompilerTool() {
       setElapsedMs(ms);
       setResults(sets);
       setSchema(readSchema(target));
+      setQueryHistory((prev) =>
+        [sqlText.trim(), ...prev.filter((q) => q !== sqlText.trim())].slice(0, 8),
+      );
       if (sets.length === 0) {
         setStatusMessage("Query executed successfully (0 rows returned).");
       } else {
@@ -182,7 +202,10 @@ export function SqlOnlineCompilerTool() {
         const db = createFresh();
         dbRef.current = db;
         setSchema(readSchema(db));
-        executeQuery(SAMPLE_QUERIES[0].sql, db);
+        const shared = readShareFromHash();
+        const initialSql = shared?.sql?.trim() || SAMPLE_QUERIES[0].sql;
+        setQuery(initialSql);
+        executeQuery(initialSql, db);
         setLoadingEngine(false);
       } catch (err) {
         if (!active) return;
@@ -211,11 +234,19 @@ export function SqlOnlineCompilerTool() {
     toast("Database reset to initial tables");
   };
 
+  const handleShare = async () => {
+    const url = buildShareUrl({ sql: query });
+    if (!url) return;
+    window.history.replaceState(null, "", url);
+    const ok = await copyText(url);
+    toast(ok ? "Shareable SQL link copied!" : "URL hash updated");
+  };
+
   const firstResult = results[0];
 
   return (
-    <div className="space-y-4">
-      <CompilerSwitcherBar activeSlug="sql-online-compiler" />
+    <div className={cn("space-y-4", fullscreen && "fixed inset-0 z-50 flex flex-col overflow-auto bg-bg p-3 sm:p-4")}>
+      {!fullscreen ? <CompilerSwitcherBar activeSlug="sql-online-compiler" /> : null}
 
       <section className="grid items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
         {/* Left Sidebar: Live Schema Inspector */}
@@ -300,8 +331,37 @@ export function SqlOnlineCompilerTool() {
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              {queryHistory.length > 1 ? (
+                <button
+                  type="button"
+                  className={cn(
+                    "btn btn-sm",
+                    showHistory && "!border-brand-500 !text-brand-600 dark:!text-brand-300",
+                  )}
+                  onClick={() => setShowHistory((v) => !v)}
+                  title="Query history"
+                >
+                  <History className="h-3.5 w-3.5" /> {queryHistory.length}
+                </button>
+              ) : null}
               <CopyButton text={query} label="Copy SQL" />
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={handleShare}
+                title="Share SQL query link"
+              >
+                <Share2 className="h-3.5 w-3.5" /> Share
+              </button>
+              <button
+                type="button"
+                className="icon-btn h-8 w-8"
+                onClick={() => setFullscreen((v) => !v)}
+                title={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen"}
+              >
+                {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              </button>
               <button
                 type="button"
                 disabled={loadingEngine}
@@ -312,6 +372,39 @@ export function SqlOnlineCompilerTool() {
               </button>
             </div>
           </div>
+
+          {showHistory && queryHistory.length > 0 ? (
+            <div className="border-b border-line bg-panel-2/60 px-4 py-2.5">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-muted">
+                  Recent SQL queries
+                </span>
+                <button
+                  type="button"
+                  className="text-[11px] font-semibold text-muted hover:text-ink"
+                  onClick={() => setShowHistory(false)}
+                >
+                  Close
+                </button>
+              </div>
+              <div className="space-y-1.5">
+                {queryHistory.map((q, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => {
+                      setQuery(q);
+                      executeQuery(q);
+                      setShowHistory(false);
+                    }}
+                    className="block w-full truncate rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left font-mono text-[11px] text-ink hover:border-brand-500/50"
+                  >
+                    {q.replace(/\s+/g, " ")}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           {/* SQL Input */}
           <div className="border-b border-line bg-[#0f1117]">
