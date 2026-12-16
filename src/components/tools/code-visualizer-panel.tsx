@@ -424,9 +424,9 @@ export function CodeVisualizerPanel({
   }
 
   return (
-    <div className="grid bg-bg lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 bg-bg lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       {/* LEFT SIDE: Pure Code Execution View */}
-      <div className="flex min-h-[500px] flex-col border-b border-line bg-[#0f1117] font-mono text-[13px] lg:max-h-[620px] lg:border-b-0 lg:border-r">
+      <div className="flex min-h-[500px] min-w-0 flex-col border-b border-line bg-[#0f1117] font-mono text-[13px] lg:max-h-[620px] lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between gap-2 border-b border-zinc-800 bg-[#0b0d12] px-4 py-2.5 text-[11px] text-zinc-400">
           <div className="flex min-w-0 items-center gap-2">
             <span className="h-2 w-2 shrink-0 rounded-full bg-brand-500" />
@@ -472,7 +472,7 @@ export function CodeVisualizerPanel({
       </div>
 
       {/* RIGHT SIDE: Step Controls, Live Explanation, Variables & Output */}
-      <div className="flex min-h-[500px] flex-col bg-panel lg:max-h-[620px]">
+      <div className="flex min-h-[500px] min-w-0 flex-col bg-panel lg:max-h-[620px]">
         {/* Step Playback & Scrubber */}
         <div className="space-y-2.5 border-b border-line bg-panel-2/80 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

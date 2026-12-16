@@ -612,14 +612,14 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         ) : (
           <div
             className={cn(
-              "grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]",
+              "grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]",
               fullscreen && "min-h-0 flex-1",
             )}
           >
             {/* Code Editor */}
             <div
               className={cn(
-                "relative flex min-h-[430px] border-b border-line lg:border-b-0 lg:border-r",
+                "relative flex min-h-[430px] min-w-0 border-b border-line lg:border-b-0 lg:border-r",
                 editorDark ? "bg-[#0f1117] text-zinc-100" : "bg-white text-zinc-900",
                 fullscreen && "min-h-0 overflow-auto",
               )}
@@ -661,7 +661,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
             </div>
 
             {/* Right Panel: Output + Stdin */}
-            <div className={cn("flex flex-col bg-panel", fullscreen && "min-h-0")}>
+            <div className={cn("flex min-w-0 flex-col bg-panel", fullscreen && "min-h-0")}>
               {/* Console Header */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel-2/60 px-4 py-2.5">
                 <div className="flex items-center gap-2">

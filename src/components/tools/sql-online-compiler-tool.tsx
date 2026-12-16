@@ -248,9 +248,9 @@ export function SqlOnlineCompilerTool() {
     <div className={cn("space-y-4", fullscreen && "fixed inset-0 z-50 flex flex-col overflow-auto bg-bg p-3 sm:p-4")}>
       {!fullscreen ? <CompilerSwitcherBar activeSlug="sql-online-compiler" /> : null}
 
-      <section className="grid items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
+      <section className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
         {/* Left Sidebar: Live Schema Inspector */}
-        <aside className="overflow-hidden rounded-2xl border border-line bg-panel shadow-soft">
+        <aside className="min-w-0 overflow-hidden rounded-2xl border border-line bg-panel shadow-soft">
           <div className="flex items-center justify-between border-b border-line bg-panel-2/70 px-4 py-3">
             <div className="flex items-center gap-2">
               <Database className="h-4 w-4 text-brand-500" />
@@ -312,7 +312,7 @@ export function SqlOnlineCompilerTool() {
         </aside>
 
         {/* Main SQL Query Editor & Result Table */}
-        <div className="overflow-hidden rounded-2xl border border-line bg-panel shadow-soft">
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-line bg-panel shadow-soft">
           {/* Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line bg-panel-2/70 px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5">

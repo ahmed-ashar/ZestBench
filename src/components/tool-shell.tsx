@@ -70,7 +70,7 @@ export function ToolShell({ tool, children }: { tool: Tool; children: ReactNode 
   return (
     <main
       id="main"
-      className="relative pb-20"
+      className="relative overflow-x-clip pb-20"
       style={
         {
           "--tool-accent": accent,
@@ -150,8 +150,8 @@ export function ToolShell({ tool, children }: { tool: Tool; children: ReactNode 
 
         {children}
 
-        <section className="mt-14 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
-          <div>
+        <section className="mt-14 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+          <div className="min-w-0">
             <p className="eyebrow">
               <span className="h-1.5 w-1.5 rounded-full bg-accent" /> Overview
             </p>
@@ -178,7 +178,7 @@ export function ToolShell({ tool, children }: { tool: Tool; children: ReactNode 
             </ul>
           </div>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <div className="rounded-2xl border border-line bg-panel p-5">
               <p className="eyebrow">FAQ</p>
               <h2 className="display mt-2 text-2xl">Good to know.</h2>
@@ -275,12 +275,12 @@ export function ToolShell({ tool, children }: { tool: Tool; children: ReactNode 
               Browse everything <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {related.map((item) => (
               <Link
                 key={item.slug}
                 href={`/${item.slug}`}
-                className="group group/icon-card flex items-center gap-3 rounded-2xl border border-line bg-panel p-4 transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-soft"
+                className="group group/icon-card flex min-w-0 items-center gap-3 overflow-hidden rounded-2xl border border-line bg-panel p-4 transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-soft"
               >
                 <StudioToolIcon icon={item.icon} color={item.accent[0]} size="sm" />
                 <span className="min-w-0 flex-1">

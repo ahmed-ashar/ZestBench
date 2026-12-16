@@ -436,9 +436,9 @@ ${js}
         </div>
 
         {/* Split Editor + Live Preview */}
-        <div className={cn("grid lg:grid-cols-2", fullscreen && "min-h-0 flex-1")}>
+        <div className={cn("grid grid-cols-1 lg:grid-cols-2", fullscreen && "min-h-0 flex-1")}>
           {/* Code pane */}
-          <div className="flex flex-col border-b border-line bg-[#0f1117] lg:border-b-0 lg:border-r">
+          <div className="flex min-w-0 flex-col border-b border-line bg-[#0f1117] lg:border-b-0 lg:border-r">
             <textarea
               value={activeCode}
               onChange={(e) => setActiveCode(e.target.value)}
@@ -464,7 +464,7 @@ ${js}
           </div>
 
           {/* Preview + Console pane */}
-          <div className="flex flex-col bg-panel-2/40">
+          <div className="flex min-w-0 flex-col bg-panel-2/40">
             <div className="flex items-center justify-between gap-2 border-b border-line bg-panel px-4 py-2">
               <span className="text-[12px] font-extrabold text-ink">Live Preview</span>
               <div className="inline-flex items-center gap-1 rounded-lg border border-line bg-panel-2 p-0.5">
