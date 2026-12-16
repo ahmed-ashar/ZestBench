@@ -78,7 +78,7 @@ export function ToolLayout({
   controls: ReactNode;
 }) {
   return (
-    <section className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_390px]">
+    <section className="mt-5 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_390px]">
       <div className="min-w-0 space-y-4">{preview}</div>
       <aside className="min-w-0 space-y-4 lg:sticky lg:top-[5.25rem]">{controls}</aside>
     </section>

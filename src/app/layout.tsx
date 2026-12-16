@@ -97,9 +97,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           Skip to content
         </a>
         <ToastProvider>
-          <div className="flex min-h-screen flex-col">
+          <div className="flex min-h-screen w-full flex-col overflow-x-clip">
             <SiteHeader />
-            <div className="flex-1">{children}</div>
+            <div className="min-w-0 w-full flex-1">{children}</div>
             <SiteFooter />
           </div>
           <CookieConsent />
