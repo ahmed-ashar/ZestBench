@@ -459,7 +459,7 @@ ${js}
               }}
               spellCheck={false}
               aria-label={`Edit ${activeFile}`}
-              className="min-h-[460px] w-full flex-1 resize-none bg-transparent p-4 font-mono text-[13px] leading-[1.6] text-zinc-100 outline-none"
+              className="min-h-[460px] w-full flex-1 resize-none border-0 bg-transparent p-4 font-mono text-[13px] leading-[1.6] text-zinc-100 !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0"
             />
           </div>
 

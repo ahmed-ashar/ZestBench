@@ -420,7 +420,7 @@ export function SqlOnlineCompilerTool() {
               rows={7}
               spellCheck={false}
               aria-label="SQL query editor"
-              className="w-full resize-y bg-transparent p-4 font-mono text-[13.5px] leading-relaxed text-zinc-100 outline-none"
+              className="w-full resize-y border-0 bg-transparent p-4 font-mono text-[13.5px] leading-relaxed text-zinc-100 !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0"
               placeholder="SELECT * FROM Customers;"
             />
           </div>

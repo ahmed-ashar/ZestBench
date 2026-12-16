@@ -49,20 +49,18 @@ export function CompilerSwitcherBar({ activeSlug }: { activeSlug: string }) {
         </span>
       </div>
 
-      {/* Scroll Left Button */}
-      <button
-        type="button"
-        onClick={() => scrollByAmount(-1)}
-        disabled={!canScrollLeft}
-        aria-label="Scroll compilers left"
-        title="Scroll left"
-        className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-panel-2/80 text-ink transition hover:border-brand-500/60 hover:text-brand-600 dark:hover:text-brand-300",
-          !canScrollLeft && "cursor-not-allowed opacity-35 hover:border-line hover:text-ink",
-        )}
-      >
-        <ChevronLeft className="h-4 w-4" />
-      </button>
+      {/* Scroll Left Button (only shown once scrolled past 0) */}
+      {canScrollLeft ? (
+        <button
+          type="button"
+          onClick={() => scrollByAmount(-1)}
+          aria-label="Scroll compilers left"
+          title="Scroll left"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-panel-2/80 text-ink transition hover:border-brand-500/60 hover:text-brand-600 dark:hover:text-brand-300"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+      ) : null}
 
       {/* Scrollable Language Pills */}
       <div
@@ -94,20 +92,18 @@ export function CompilerSwitcherBar({ activeSlug }: { activeSlug: string }) {
         })}
       </div>
 
-      {/* Scroll Right Button */}
-      <button
-        type="button"
-        onClick={() => scrollByAmount(1)}
-        disabled={!canScrollRight}
-        aria-label="Scroll compilers right"
-        title="Scroll right"
-        className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-panel-2/80 text-ink transition hover:border-brand-500/60 hover:text-brand-600 dark:hover:text-brand-300",
-          !canScrollRight && "cursor-not-allowed opacity-35 hover:border-line hover:text-ink",
-        )}
-      >
-        <ChevronRight className="h-4 w-4" />
-      </button>
+      {/* Scroll Right Button (only shown while more items remain) */}
+      {canScrollRight ? (
+        <button
+          type="button"
+          onClick={() => scrollByAmount(1)}
+          aria-label="Scroll compilers right"
+          title="Scroll right"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-panel-2/80 text-ink transition hover:border-brand-500/60 hover:text-brand-600 dark:hover:text-brand-300"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      ) : null}
     </div>
   );
 }

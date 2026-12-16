@@ -650,7 +650,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
                 autoCorrect="off"
                 aria-label={`${spec.name} source code editor`}
                 className={cn(
-                  "w-full flex-1 resize-none bg-transparent p-4 font-mono leading-[1.6] outline-none",
+                  "w-full flex-1 resize-none border-0 bg-transparent p-4 font-mono leading-[1.6] !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0",
                   editorDark
                     ? "text-zinc-100 placeholder:text-zinc-600"
                     : "text-zinc-900 placeholder:text-zinc-400",
