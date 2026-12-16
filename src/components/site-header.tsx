@@ -172,7 +172,7 @@ export function SiteHeader() {
                           ZestBench Tool Suite
                         </p>
                         <p className="text-xs text-muted">
-                          Local-first browser tools for CSS, dev, PDFs, images &amp; utilities
+                          Browser-ready tools &amp; online compilers for 18+ languages
                         </p>
                       </div>
                     </div>
@@ -196,7 +196,7 @@ export function SiteHeader() {
 
                   <div className="flex max-h-[min(560px,calc(100vh-160px))] min-h-[360px]">
                     <aside
-                      className="w-[225px] shrink-0 border-r border-line bg-panel-2/50 p-3"
+                      className="w-[225px] shrink-0 overflow-y-auto border-r border-line bg-panel-2/50 p-3"
                       aria-label="Tool categories"
                     >
                       <button

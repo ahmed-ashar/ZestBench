@@ -5,6 +5,7 @@ import { BlobTool } from "@/components/tools/blob-tool";
 import { BorderRadiusTool } from "@/components/tools/border-radius-tool";
 import { BoxShadowTool } from "@/components/tools/box-shadow-tool";
 import { ClipPathTool } from "@/components/tools/clip-path-tool";
+import { CodeCompilerTool } from "@/components/tools/code-compiler-tool";
 import { CodeScreenshotTool } from "@/components/tools/code-screenshot-tool";
 import { ColorContrastPaletteTool } from "@/components/tools/color-contrast-palette-tool";
 import { DiffCheckerTool } from "@/components/tools/diff-checker-tool";
@@ -14,6 +15,7 @@ import { FakeWhatsAppChatTool } from "@/components/tools/fake-whatsapp-chat-tool
 import { FaviconTool } from "@/components/tools/favicon-tool";
 import { GlassmorphismTool } from "@/components/tools/glassmorphism-tool";
 import { GradientTool } from "@/components/tools/gradient-tool";
+import { HtmlOnlineEditorTool } from "@/components/tools/html-online-editor-tool";
 import { ImageCensorTool } from "@/components/tools/image-censor-tool";
 import { ImageColorExtractorTool } from "@/components/tools/image-color-extractor-tool";
 import { ImageColorPickerTool } from "@/components/tools/image-color-picker-tool";
@@ -38,8 +40,10 @@ import { QrCodeTool } from "@/components/tools/qr-code-tool";
 import { RegexTesterTool } from "@/components/tools/regex-tester-tool";
 import { ScreenshotBeautifierTool } from "@/components/tools/screenshot-beautifier-tool";
 import { SocialPostTool } from "@/components/tools/social-post-tool";
+import { SqlOnlineCompilerTool } from "@/components/tools/sql-online-compiler-tool";
 import { TextEffectsTool } from "@/components/tools/text-effects-tool";
 import { WordCounterTool } from "@/components/tools/word-counter-tool";
+import { CODE_COMPILERS } from "@/lib/compilers";
 
 const registry: Record<string, ComponentType> = {
   "gradient-generator": GradientTool,
@@ -81,9 +85,14 @@ const registry: Record<string, ComponentType> = {
   "word-counter-case-converter": WordCounterTool,
   "password-uuid-generator": PasswordUuidTool,
   "og-meta-previewer": OgMetaPreviewerTool,
+  "html-online-editor": HtmlOnlineEditorTool,
+  "sql-online-compiler": SqlOnlineCompilerTool,
 };
 
 export function ToolBySlug({ slug }: { slug: string }) {
+  if (CODE_COMPILERS[slug]) {
+    return <CodeCompilerTool slug={slug} />;
+  }
   const Component = registry[slug];
   if (!Component) {
     return (

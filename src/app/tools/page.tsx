@@ -31,6 +31,7 @@ const categoryMap: Record<string, ToolCategory | undefined> = {
   dev: "Developer Tools",
   pdf: "PDF Tools",
   utility: "Utility Tools",
+  compilers: "Online Compilers",
 };
 
 type Props = { searchParams: Promise<{ category?: string | string[]; q?: string | string[] }> };

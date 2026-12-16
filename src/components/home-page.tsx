@@ -141,16 +141,16 @@ export default function HomePage() {
             </div>
 
             <h1 className="mt-5 font-heading text-[clamp(2.25rem,5vw,3.75rem)] font-bold leading-[1.06] tracking-[-0.04em] text-ink">
-              CSS, dev, PDF &amp; image tools{" "}
+              CSS, compilers, PDF &amp; image tools{" "}
               <span className="bg-gradient-to-r from-[#c2410c] via-[#ea580c] to-[#f59e0b] bg-clip-text text-transparent dark:from-[#fed7aa] dark:via-[#fb923c] dark:to-[#fbbf24]">
                 right inside your browser.
               </span>
             </h1>
 
             <p className="mt-5 max-w-2xl text-[15.5px] leading-relaxed text-muted sm:text-[17px]">
-              A focused workbench of {tools.length} browser-native utilities for developers,
-              designers, and makers. Generate CSS, format JSON, merge PDFs, build QR codes, and edit
-              images with zero uploads and zero accounts.
+              A focused workbench of {tools.length} browser-ready utilities for developers,
+              designers, and makers. Run 18 online compilers, craft CSS, format JSON, merge PDFs,
+              build QR codes, and edit images with zero accounts.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -536,7 +536,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Section 4: Discipline Index (6 Category Cards) */}
+      {/* Section 4: Discipline Index (7 Category Cards) */}
       <section className="bg-bg py-14 sm:py-16" aria-labelledby="disciplines-heading">
         <div className="container-fb">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -546,7 +546,7 @@ export default function HomePage() {
                 id="disciplines-heading"
                 className="mt-1.5 font-heading text-2xl font-bold tracking-tight text-ink sm:text-3xl"
               >
-                Organized across six focused categories
+                Organized across seven focused categories
               </h2>
             </div>
             <Link
@@ -561,10 +561,14 @@ export default function HomePage() {
             {categoryList.map((cat) => {
               const info = categoryInfo[cat];
               const list = tools.filter((t) => t.category === cat);
+              const isWide = cat === "Online Compilers";
               return (
                 <div
                   key={cat}
-                  className="flex flex-col rounded-2xl border border-line bg-panel p-5 shadow-xs"
+                  className={cn(
+                    "flex flex-col rounded-2xl border border-line bg-panel p-5 shadow-xs",
+                    isWide && "md:col-span-2 lg:col-span-3",
+                  )}
                 >
                   <div className="flex items-center justify-between">
                     <span

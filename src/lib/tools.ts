@@ -4,7 +4,8 @@ export type ToolCategory =
   | "Image Tools"
   | "Developer Tools"
   | "PDF Tools"
-  | "Utility Tools";
+  | "Utility Tools"
+  | "Online Compilers";
 
 export interface ToolFaq {
   q: string;
@@ -65,6 +66,12 @@ export const categoryInfo: Record<
     blurb: "Generate QR codes, passwords, UUIDs, WCAG color scales, word counts, and OG meta tags.",
     icon: "QrCode",
     color: "#0d9488",
+  },
+  "Online Compilers": {
+    slug: "compilers",
+    blurb: "Write, compile, and run Python, HTML/CSS/JS, SQL, C, C++, Java, Go, Rust, and 10 more languages online.",
+    icon: "Terminal",
+    color: "#ea580c",
   },
 };
 
@@ -1413,6 +1420,508 @@ export const tools: Tool[] = [
       },
     ],
   },
+  {
+    slug: "python-online-compiler",
+    name: "Python Online Compiler",
+    tagline: "Write and run Python 3.12 code online with stdin support, starter examples, and instant console output.",
+    description:
+      "Free online Python 3 compiler and editor in ZestBench. Run Python scripts, test algorithms with standard input, and download .py files with zero setup.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#2563eb", "#3b82f6"],
+    keywords: ["python online compiler", "run python online", "python editor", "python 3 ide"],
+    intro: [
+      "Python Online Compiler lets you write, edit, and run Python 3.12 programs straight from your browser without installing interpreters or virtual environments.",
+      "Switch between curated starter examples, pass custom standard input (stdin) for input() prompts, inspect runtime and memory metrics, and save your .py file anytime.",
+    ],
+    features: [
+      "Python 3.12 execution with live stdout, stderr, and runtime metrics",
+      "Standard input (stdin) box for interactive input() programs",
+      "Starter examples, dark/light editor theme, and Ctrl+Enter shortcut",
+      "One-click code copy and .py file download",
+    ],
+    faqs: [
+      {
+        q: "How do I pass input to Python's input() function?",
+        a: "Type each expected input value on its own line inside the Standard Input (stdin) panel before clicking Run Code.",
+      },
+      {
+        q: "Which Python version is used?",
+        a: "Your scripts run on modern Python 3.12 with standard library support.",
+      },
+    ],
+  },
+  {
+    slug: "html-online-editor",
+    name: "HTML / CSS / JS Online Editor",
+    tagline: "Build and preview HTML, CSS, and JavaScript live with responsive viewports and console logs.",
+    description:
+      "Interactive browser-native HTML, CSS, and JavaScript playground with live auto-refresh preview, Desktop/Tablet/Mobile viewports, console output, and single-file HTML export.",
+    category: "Online Compilers",
+    icon: "Code2",
+    badge: "New",
+    accent: ["#ea580c", "#f97316"],
+    keywords: ["html online editor", "html css js playground", "live html preview", "online web editor"],
+    intro: [
+      "HTML / CSS / JS Online Editor gives you separate index.html, style.css, and script.js tabs paired with a live sandboxed preview iframe right inside your browser.",
+      "Test responsive layouts across Desktop, Tablet, and Mobile widths, inspect captured console.log() messages, and export a clean standalone index.html file in one click.",
+    ],
+    features: [
+      "100% client-side sandboxed iframe preview with optional Auto-Run",
+      "Dedicated index.html, style.css, and script.js file tabs",
+      "Desktop, Tablet (768px), and Mobile (375px) viewport toggles",
+      "Built-in JavaScript console drawer and standalone HTML export",
+    ],
+    faqs: [
+      {
+        q: "Does my HTML/CSS/JS code leave my browser?",
+        a: "Never. Everything renders locally inside a sandboxed iframe in your current browser tab.",
+      },
+      {
+        q: "Can I download my work as a single HTML file?",
+        a: "Yes. Click Export to download a ready-to-open index.html combining your HTML, CSS, and JS.",
+      },
+    ],
+  },
+  {
+    slug: "sql-online-compiler",
+    name: "SQL Online Compiler",
+    tagline: "Run real SQL queries locally on SQLite WebAssembly with pre-loaded tables and CSV/JSON export.",
+    description:
+      "Practice SQL queries in your browser using local SQLite WebAssembly (sql.js) with pre-loaded Customers, Orders, and Shippings tables, live schema viewer, and CSV/JSON export.",
+    category: "Online Compilers",
+    icon: "Database",
+    badge: "New",
+    accent: ["#0d9488", "#14b8a6"],
+    keywords: ["sql online compiler", "online sql editor", "sqlite playground", "practice sql queries"],
+    intro: [
+      "SQL Online Compiler runs a real SQLite database engine locally in your browser via WebAssembly — zero server wait time and complete privacy.",
+      "Explore the pre-loaded Customers, Orders, and Shippings tables, test JOINs, GROUP BY aggregations, INSERTs, or CREATE TABLE statements, and export query results as CSV or JSON.",
+    ],
+    features: [
+      "100% browser-native SQLite execution powered by sql.js WebAssembly",
+      "Live schema sidebar showing tables, columns, data types, and row counts",
+      "One-click sample queries for SELECT, JOIN, GROUP BY, and INSERT",
+      "Export query results directly to CSV or JSON and reset the DB anytime",
+    ],
+    faqs: [
+      {
+        q: "Can I create my own tables and insert rows?",
+        a: "Yes. Full SQLite DDL and DML statements (CREATE TABLE, INSERT, UPDATE, DELETE, JOIN, CTEs) work immediately, and the sidebar updates automatically.",
+      },
+      {
+        q: "How do I restore the original sample tables?",
+        a: "Click the Reset button in the SQLite Tables sidebar to rebuild the fresh default dataset.",
+      },
+    ],
+  },
+  {
+    slug: "javascript-online-compiler",
+    name: "JavaScript Online Compiler",
+    tagline: "Execute modern ES2024 JavaScript instantly in your browser sandbox or on Node.js 22.",
+    description:
+      "Write and run JavaScript online with instant zero-latency browser sandbox execution or Node.js 22 runtime, async/await support, and clean console output.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#ca8a04", "#eab308"],
+    keywords: ["javascript online compiler", "run js online", "online node compiler", "js playground"],
+    intro: [
+      "JavaScript Online Compiler runs modern ES2024 code immediately in a local browser sandbox with zero network latency — or switch to Node.js 22 whenever you want server-side runtime testing.",
+      "Inspect console.log, console.warn, console.error, and async/await results with execution timing and one-click .js download.",
+    ],
+    features: [
+      "Switchable Browser Sandbox (instant, offline) and Node.js 22 runtime",
+      "Full async/await, Promises, and modern ES2024 syntax support",
+      "Formatted console output with clear runtime error diagnostics",
+      "Starter examples, Tab indentation, and Ctrl+Enter run shortcut",
+    ],
+    faqs: [
+      {
+        q: "What is the difference between Browser and Node.js 22 mode?",
+        a: "Browser mode executes locally in milliseconds with zero network call; Node.js 22 mode runs on a Node runtime and supports standard input (stdin).",
+      },
+    ],
+  },
+  {
+    slug: "typescript-online-compiler",
+    name: "TypeScript Online Compiler",
+    tagline: "Compile and execute TypeScript 5.6 code online with full static type checking.",
+    description:
+      "Run TypeScript 5.6 online with type-checking diagnostics, interfaces, generics, starter examples, and instant console output.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#2563eb", "#0284c7"],
+    keywords: ["typescript online compiler", "run typescript online", "ts playground", "online ts compiler"],
+    intro: [
+      "TypeScript Online Compiler lets you test interfaces, generics, discriminated unions, and TypeScript 5.6 features right in your browser without configuring tsconfig.json.",
+      "See compiler type diagnostics alongside runtime output, load ready-made examples, and save your .ts source file anytime.",
+    ],
+    features: [
+      "TypeScript 5.6 compilation with clear compiler error reporting",
+      "Generics, interfaces, and union type starter examples",
+      "Standard input (stdin), dark/light editor mode, and .ts export",
+    ],
+    faqs: [
+      {
+        q: "Does this show TypeScript type errors?",
+        a: "Yes. Any compiler type errors appear clearly in the Compiler Output block before execution.",
+      },
+    ],
+  },
+  {
+    slug: "c-online-compiler",
+    name: "C Online Compiler",
+    tagline: "Compile and run C programs with GCC 14.1, stdin support, and fast compiler diagnostics.",
+    description:
+      "Free online C compiler powered by GCC 14. Write, compile, and test C programs with pointers, stdio, standard input, and instant console output.",
+    category: "Online Compilers",
+    icon: "Cpu",
+    badge: "New",
+    accent: ["#475569", "#64748b"],
+    keywords: ["c online compiler", "online gcc compiler", "run c code online", "c programming compiler"],
+    intro: [
+      "C Online Compiler compiles and executes standard C code with GCC 14 directly from your browser — ideal for learning pointers, structs, memory, and algorithms without local toolchain setup.",
+      "Provide input values for scanf() via the Standard Input box and inspect compiler warnings, stdout, execution time, and memory usage.",
+    ],
+    features: [
+      "GCC 14.1 C compilation with clear compiler diagnostics",
+      "Standard input (stdin) support for scanf() and fgets()",
+      "Starter examples for loops, pointers, and stdin processing",
+    ],
+    faqs: [
+      {
+        q: "Can I use scanf() in the C compiler?",
+        a: "Yes. Enter your test input values in the Standard Input (stdin) panel before clicking Run Code.",
+      },
+    ],
+  },
+  {
+    slug: "cpp-online-compiler",
+    name: "C++ Online Compiler",
+    tagline: "Compile and execute modern C++ code with G++ 14.1, STL containers, and stdin support.",
+    description:
+      "Online C++ compiler with G++ 14 and full STL support (vector, map, algorithm). Test competitive programming solutions and C++ classes directly in your browser.",
+    category: "Online Compilers",
+    icon: "Cpu",
+    badge: "New",
+    accent: ["#1d4ed8", "#2563eb"],
+    keywords: ["c++ online compiler", "cpp compiler online", "online g++ compiler", "run cpp online"],
+    intro: [
+      "C++ Online Compiler builds and runs modern C++ programs using G++ 14 with full STL support including vectors, algorithms, strings, and smart pointers.",
+      "Great for quick prototyping, interview practice, and competitive programming snippets with stdin support and millisecond timing.",
+    ],
+    features: [
+      "Modern G++ 14.1 C++ compilation with full STL support",
+      "Standard input (stdin) panel for std::cin and std::getline",
+      "Execution time and memory consumption readout",
+    ],
+    faqs: [
+      {
+        q: "Are STL headers like <vector> and <algorithm> available?",
+        a: "Yes, the full GNU C++ Standard Library is available out of the box.",
+      },
+    ],
+  },
+  {
+    slug: "java-online-compiler",
+    name: "Java Online Compiler",
+    tagline: "Write, compile, and run Java (JDK 17) programs online with Scanner stdin support.",
+    description:
+      "Free online Java compiler running OpenJDK 17. Test classes, Collections, Streams, and Scanner input straight from your browser.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#dc2626", "#f97316"],
+    keywords: ["java online compiler", "run java online", "jdk 17 online", "java editor"],
+    intro: [
+      "Java Online Compiler compiles and executes Main.java using JDK 17 — no JDK installation or IDE setup required.",
+      "Experiment with Java Streams, HashMaps, OOP classes, and Scanner input with clear compiler error reporting.",
+    ],
+    features: [
+      "JDK 17 compilation and execution for public class Main",
+      "Scanner / System.in support via Standard Input (stdin)",
+      "Curated Java examples and one-click Main.java download",
+    ],
+    faqs: [
+      {
+        q: "What should my main class be named?",
+        a: "Keep your entry class named public class Main with public static void main(String[] args).",
+      },
+    ],
+  },
+  {
+    slug: "csharp-online-compiler",
+    name: "C# Online Compiler",
+    tagline: "Compile and run C# code with LINQ, collections, and Console input directly online.",
+    description:
+      "Free C# online compiler for testing .NET syntax, LINQ queries, classes, and algorithms right in your browser.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#7c3aed", "#8b5cf6"],
+    keywords: ["c# online compiler", "csharp compiler online", "run c# online", "dotnet playground"],
+    intro: [
+      "C# Online Compiler lets you compile and run C# programs including System.Linq, generics, and Console.ReadLine() straight from your browser.",
+      "Switch between starter examples, inspect compiler diagnostics, and save Program.cs anytime.",
+    ],
+    features: [
+      "C# compilation with System and System.Linq support",
+      "Standard input support for Console.ReadLine()",
+      "Clean output console with runtime metrics",
+    ],
+    faqs: [
+      {
+        q: "Can I use LINQ in the C# compiler?",
+        a: "Yes, import using System.Linq; to use Max, Average, Where, Select, and other LINQ operators.",
+      },
+    ],
+  },
+  {
+    slug: "php-online-compiler",
+    name: "PHP Online Compiler",
+    tagline: "Execute PHP 8.3 scripts online with arrow functions, JSON helpers, and stdin support.",
+    description:
+      "Run PHP 8.3 code directly in your browser without Apache or XAMPP. Test array functions, JSON encoding, and backend snippets instantly.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#4f46e5", "#6366f1"],
+    keywords: ["php online compiler", "run php online", "php 8 sandbox", "online php editor"],
+    intro: [
+      "PHP Online Compiler runs modern PHP 8.3 scripts instantly — no local server, Docker container, or XAMPP setup needed.",
+      "Test array pipelines, JSON serialization, string helpers, and STDIN scripts with clear error traces.",
+    ],
+    features: [
+      "PHP 8.3 execution with modern syntax & arrow functions",
+      "STDIN support for fgets(STDIN) interactive scripts",
+      "Download index.php or copy output in one click",
+    ],
+    faqs: [
+      {
+        q: "Do I need <?php at the top of my script?",
+        a: "Yes, start your PHP code with the standard <?php opening tag.",
+      },
+    ],
+  },
+  {
+    slug: "go-online-compiler",
+    name: "Go Online Compiler",
+    tagline: "Compile and run Go 1.23 programs with goroutines, channels, and standard library packages.",
+    description:
+      "Online Golang compiler running Go 1.23. Test slices, structs, goroutines, channels, and fmt output directly from your browser.",
+    category: "Online Compilers",
+    icon: "Cpu",
+    badge: "New",
+    accent: ["#0284c7", "#06b6d4"],
+    keywords: ["go online compiler", "golang playground", "run go online", "online go editor"],
+    intro: [
+      "Go Online Compiler builds and executes Go 1.23 programs with fast compile times and full standard library access.",
+      "Experiment with slices, maps, interfaces, goroutines, and buffered channels right in your browser.",
+    ],
+    features: [
+      "Go 1.23 compilation with goroutine and channel support",
+      "Standard input (stdin) support for fmt.Scanln",
+      "Fast error reporting and main.go file export",
+    ],
+    faqs: [
+      {
+        q: "Can I run goroutines and channels?",
+        a: "Yes. Check the included Goroutines & Channels example to run concurrent Go code immediately.",
+      },
+    ],
+  },
+  {
+    slug: "rust-online-compiler",
+    name: "Rust Online Compiler",
+    tagline: "Compile and test Rust 1.85 code with iterators, enums, pattern matching, and borrow checker feedback.",
+    description:
+      "Free online Rust compiler (rustc 1.85). Practice ownership, pattern matching, iterators, and systems algorithms with full compiler diagnostics.",
+    category: "Online Compilers",
+    icon: "Cpu",
+    badge: "New",
+    accent: ["#c2410c", "#ea580c"],
+    keywords: ["rust online compiler", "rust playground", "run rust online", "online rustc"],
+    intro: [
+      "Rust Online Compiler compiles and executes Rust 1.85 code with rustc's detailed borrow-checker and type diagnostics right in your browser.",
+      "Test iterators, match expressions, enums, structs, and stdin readers with zero local cargo setup.",
+    ],
+    features: [
+      "Rust 1.85 compilation with full rustc diagnostic messages",
+      "Standard input support for std::io::stdin()",
+      "Starter examples for iterators, enums, and stdin",
+    ],
+    faqs: [
+      {
+        q: "Are rustc borrow-checker messages displayed?",
+        a: "Yes. Full compiler errors and helpful suggestions are shown directly inside the Compiler Output box.",
+      },
+    ],
+  },
+  {
+    slug: "swift-online-compiler",
+    name: "Swift Online Compiler",
+    tagline: "Write and run Swift code online on any OS — no macOS or Xcode required.",
+    description:
+      "Free online Swift compiler that runs Swift structs, closures, recursion, and readLine() input right from Windows, Linux, or mobile browsers.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#ea580c", "#f97316"],
+    keywords: ["swift online compiler", "run swift online", "swift playground online", "online swift"],
+    intro: [
+      "Swift Online Compiler lets you test Swift syntax, value structs, optionals, and algorithms from any operating system without needing Xcode or a Mac.",
+      "Run code with Ctrl+Enter, pass stdin for readLine(), and export main.swift anytime.",
+    ],
+    features: [
+      "Run Swift from Windows, Linux, macOS, or mobile browsers",
+      "Supports structs, optionals, closures, and readLine() stdin",
+      "Clean output console with runtime metrics",
+    ],
+    faqs: [
+      {
+        q: "Can I run Swift code from Windows or Android?",
+        a: "Yes. Compilation runs remotely on Linux Swift toolchains so you can practice Swift on any device.",
+      },
+    ],
+  },
+  {
+    slug: "kotlin-online-compiler",
+    name: "Kotlin Online Compiler",
+    tagline: "Compile and run Kotlin 2.1 programs with data classes, null safety, and collections.",
+    description:
+      "Online Kotlin 2.1 compiler and playground. Run data classes, when expressions, lambdas, and readln() input directly in your browser.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#9333ea", "#a855f7"],
+    keywords: ["kotlin online compiler", "run kotlin online", "kotlin playground", "online kotlin"],
+    intro: [
+      "Kotlin Online Compiler compiles and executes modern Kotlin 2.1 code with zero Android Studio or IntelliJ overhead.",
+      "Try out data classes, extension functions, null-safe operators, and collection pipelines right away.",
+    ],
+    features: [
+      "Kotlin 2.1 compiler with concise diagnostics",
+      "Starter examples for data classes, when expressions, and stdin",
+      "One-click Main.kt download and copy",
+    ],
+    faqs: [
+      {
+        q: "Does Kotlin require a class wrapper around main()?",
+        a: "No. Top-level fun main() works directly in Kotlin 2.1.",
+      },
+    ],
+  },
+  {
+    slug: "ruby-online-compiler",
+    name: "Ruby Online Compiler",
+    tagline: "Execute Ruby scripts online with blocks, enumerables, tally, and clean console output.",
+    description:
+      "Free online Ruby compiler and editor. Run Ruby scripts, test Enumerable blocks, string processing, and gets input right in your browser.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#e11d48", "#f43f5e"],
+    keywords: ["ruby online compiler", "run ruby online", "ruby playground", "online ruby editor"],
+    intro: [
+      "Ruby Online Compiler runs Ruby scripts in seconds so you can test blocks, hashes, regular expressions, and expressive one-liners without installing rbenv or RVM.",
+      "Includes interactive gets stdin support and starter examples.",
+    ],
+    features: [
+      "Instant Ruby script execution with stdout and stderr traces",
+      "Standard input (stdin) support for gets",
+      "Download main.rb or copy output in one click",
+    ],
+    faqs: [
+      {
+        q: "Can I read user input with gets?",
+        a: "Yes. Enter input lines in the Standard Input box before clicking Run Code.",
+      },
+    ],
+  },
+  {
+    slug: "r-online-compiler",
+    name: "R Online Compiler",
+    tagline: "Run R 4.4 statistical scripts, vectors, data frames, and matrix operations online.",
+    description:
+      "Free online R programming compiler running R 4.4. Compute summary statistics, manipulate data frames, and test matrices right in your browser.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#2563eb", "#60a5fa"],
+    keywords: ["r online compiler", "run r online", "online r studio", "r programming compiler"],
+    intro: [
+      "R Online Compiler runs R 4.4 scripts straight in your browser — ideal for checking vector math, summary statistics, matrices, and data frame transforms without opening RStudio.",
+      "Load built-in statistics and data frame examples and download your .R script anytime.",
+    ],
+    features: [
+      "R 4.4 execution with base stats, vectors, matrices, and data frames",
+      "Clean monospace console formatting for printed tables",
+      "Starter examples and one-click main.R export",
+    ],
+    faqs: [
+      {
+        q: "How do I print values cleanly in R?",
+        a: "Use print() for data frames and matrices, or cat() for formatted single-line text output.",
+      },
+    ],
+  },
+  {
+    slug: "scala-online-compiler",
+    name: "Scala Online Compiler",
+    tagline: "Compile and run Scala 3 programs with @main methods, case classes, and functional collections.",
+    description:
+      "Online Scala 3.4 compiler and editor. Practice functional programming, case classes, LazyLists, and pattern matching directly in your browser.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#dc2626", "#ef4444"],
+    keywords: ["scala online compiler", "scala 3 playground", "run scala online", "online scala"],
+    intro: [
+      "Scala Online Compiler builds and executes modern Scala 3 code using indentation-based syntax and @main entry points.",
+      "Explore functional collections, case classes, and lazy streams without installing sbt or Metals.",
+    ],
+    features: [
+      "Scala 3.4 compilation with @main entry point support",
+      "Starter examples for collections, case classes, and LazyList",
+      "Execution timing and Main.scala file download",
+    ],
+    faqs: [
+      {
+        q: "Does it support Scala 3 @main syntax?",
+        a: "Yes. You can write concise Scala 3 @main def hello(): Unit = ... directly.",
+      },
+    ],
+  },
+  {
+    slug: "dart-online-compiler",
+    name: "Dart Online Compiler",
+    tagline: "Write and run Dart programs online with null safety, collections, classes, and getters.",
+    description:
+      "Free online Dart compiler and editor. Test Dart syntax, classes, spread operators, maps, and Flutter business logic straight from your browser.",
+    category: "Online Compilers",
+    icon: "Terminal",
+    badge: "New",
+    accent: ["#0284c7", "#38bdf8"],
+    keywords: ["dart online compiler", "run dart online", "dartpad alternative", "online dart editor"],
+    intro: [
+      "Dart Online Compiler executes Dart programs right in your browser — perfect for testing Dart collections, sound null safety, classes, and Flutter helper functions.",
+      "Start with included examples, test your code with Ctrl+Enter, and save main.dart anytime.",
+    ],
+    features: [
+      "Sound null-safe Dart execution with clear diagnostics",
+      "Examples covering collections, classes, getters, and maps",
+      "Fast Run shortcut and one-click main.dart download",
+    ],
+    faqs: [
+      {
+        q: "Can I test Dart logic before adding it to a Flutter app?",
+        a: "Yes. Any pure Dart logic, models, parsers, and algorithms run cleanly right here.",
+      },
+    ],
+  },
 ];
 
 export const toolMap = new Map(tools.map((tool) => [tool.slug, tool]));
@@ -1442,6 +1951,7 @@ export const categoryList: ToolCategory[] = [
   "Developer Tools",
   "PDF Tools",
   "Utility Tools",
+  "Online Compilers",
 ];
 
 export const categoryCounts = categoryList.map((category) => ({

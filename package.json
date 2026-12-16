@@ -17,7 +17,8 @@
     "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "react": "19.1.10",
-    "react-dom": "19.1.10"
+    "react-dom": "19.1.10",
+    "sql.js": "^1.17.0"
   },
   "overrides": {
     "browserslist": "4.24.2"
