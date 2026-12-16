@@ -18,7 +18,8 @@ import {
   Sparkles,
   Zap,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Pagination } from "@/components/pagination";
 import { ScrollStrip } from "@/components/scroll-strip";
 import { NewBadge, StudioToolIcon } from "@/components/tool-icon";
 import { categoryCounts, categoryInfo, categoryList, tools } from "@/lib/tools";
@@ -91,6 +92,10 @@ export default function HomePage() {
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>("All tools");
   const [density, setDensity] = useState<GridDensity>("cozy");
   const [wbTab, setWbTab] = useState<WorkbenchTab>("mesh");
+  const [page, setPage] = useState(1);
+  const workbenchRef = useRef<HTMLElement>(null);
+
+  const pageSize = density === "cozy" ? 12 : 16;
 
   const activeWb = workbenchTabs.find((t) => t.id === wbTab) ?? workbenchTabs[0];
 
@@ -104,6 +109,20 @@ export default function HomePage() {
       return inCategory && (!normalized || searchable.includes(normalized));
     });
   }, [activeCategory, query]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeCategory, query, density]);
+
+  const paginatedTools = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredTools.slice(start, start + pageSize);
+  }, [filteredTools, page, pageSize]);
+
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage);
+    workbenchRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const faqSchema = {
     "@context": "https://schema.org",
@@ -298,7 +317,7 @@ export default function HomePage() {
       </section>
 
       {/* Section 2: Filterable Bento Tool Explorer with Density Switcher */}
-      <section id="workbench" className="scroll-mt-20 py-12 sm:py-16">
+      <section ref={workbenchRef} id="workbench" className="scroll-mt-20 py-12 sm:py-16">
         <div className="container-fb">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
@@ -374,53 +393,62 @@ export default function HomePage() {
           </ScrollStrip>
 
           {filteredTools.length > 0 ? (
-            <div
-              className={cn(
-                "mt-6 grid gap-3.5",
-                density === "cozy"
-                  ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
-                  : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
-              )}
-            >
-              {filteredTools.map((tool) => {
-                const accent = tool.accent[0];
-                return (
-                  <Link
-                    key={tool.slug}
-                    href={`/${tool.slug}`}
-                    className={cn(
-                      "group group/icon-card relative flex items-start gap-3.5 rounded-2xl border border-line bg-panel transition duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-soft",
-                      density === "cozy" ? "p-4 sm:p-5" : "p-3.5",
-                    )}
-                  >
-                    <StudioToolIcon
-                      icon={tool.icon}
-                      color={accent}
-                      size={density === "cozy" ? "md" : "sm"}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted">
-                          {tool.category
-                            .replace(" Generators", "")
-                            .replace(" Tools", "")}
-                        </span>
-                        {tool.badge ? <NewBadge /> : null}
+            <>
+              <div
+                className={cn(
+                  "mt-6 grid gap-3.5",
+                  density === "cozy"
+                    ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+                    : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+                )}
+              >
+                {paginatedTools.map((tool) => {
+                  const accent = tool.accent[0];
+                  return (
+                    <Link
+                      key={tool.slug}
+                      href={`/${tool.slug}`}
+                      className={cn(
+                        "group group/icon-card relative flex items-start gap-3.5 rounded-2xl border border-line bg-panel transition duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-soft",
+                        density === "cozy" ? "p-4 sm:p-5" : "p-3.5",
+                      )}
+                    >
+                      <StudioToolIcon
+                        icon={tool.icon}
+                        color={accent}
+                        size={density === "cozy" ? "md" : "sm"}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted">
+                            {tool.category
+                              .replace(" Generators", "")
+                              .replace(" Tools", "")}
+                          </span>
+                          {tool.badge ? <NewBadge /> : null}
+                        </div>
+                        <h3 className="mt-1 font-heading text-[16px] font-bold leading-snug text-ink transition-colors group-hover:text-brand-600 dark:group-hover:text-brand-400">
+                          {tool.name}
+                        </h3>
+                        {density === "cozy" ? (
+                          <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-muted">
+                            {tool.tagline}
+                          </p>
+                        ) : null}
                       </div>
-                      <h3 className="mt-1 font-heading text-[16px] font-bold leading-snug text-ink transition-colors group-hover:text-brand-600 dark:group-hover:text-brand-400">
-                        {tool.name}
-                      </h3>
-                      {density === "cozy" ? (
-                        <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-muted">
-                          {tool.tagline}
-                        </p>
-                      ) : null}
-                    </div>
-                    <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-muted opacity-40 transition duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand-600 group-hover:opacity-100 dark:group-hover:text-brand-300" />
-                  </Link>
-                );
-              })}
-            </div>
+                      <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-muted opacity-40 transition duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand-600 group-hover:opacity-100 dark:group-hover:text-brand-300" />
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <Pagination
+                page={page}
+                totalItems={filteredTools.length}
+                pageSize={pageSize}
+                onPageChange={handlePageChange}
+              />
+            </>
           ) : (
             <div className="mt-8 flex min-h-[200px] flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong bg-panel p-8 text-center">
               <Search className="h-5 w-5 text-muted" />

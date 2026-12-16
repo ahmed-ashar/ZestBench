@@ -2,7 +2,8 @@
 
 import { ArrowRight, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Pagination } from "@/components/pagination";
 import { ScrollStrip } from "@/components/scroll-strip";
 import { GlossyToolIcon, NewBadge } from "@/components/tool-icon";
 import { categoryInfo, tools, type ToolCategory } from "@/lib/tools";
@@ -19,6 +20,10 @@ export function ToolDirectory({
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState<"all" | ToolCategory>(initialCategory);
+  const [page, setPage] = useState(1);
+  const listTopRef = useRef<HTMLDivElement>(null);
+
+  const PAGE_SIZE = 12;
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -33,6 +38,20 @@ export function ToolDirectory({
       );
     });
   }, [category, query]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [category, query]);
+
+  const paginated = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
+
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage);
+    listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="container-fb pb-20 pt-10 sm:pt-14">
@@ -81,6 +100,7 @@ export function ToolDirectory({
         </div>
       </div>
 
+      <div ref={listTopRef} className="scroll-mt-20" />
       <div className="sticky top-[70px] z-20 -mx-4 mt-10 border-y border-line bg-bg/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="search-field !h-11 w-full shrink-0 lg:max-w-sm lg:flex-1">
@@ -146,47 +166,56 @@ export function ToolDirectory({
           </button>
         </div>
       ) : (
-        <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((tool, index) => (
-            <Link
-              key={tool.slug}
-              href={`/${tool.slug}`}
-              className="group group/icon-card relative flex min-h-[188px] flex-col overflow-hidden rounded-2xl border border-line bg-panel p-5 transition-all duration-200 hover:-translate-y-1 hover:border-line-strong hover:shadow-[var(--shadow)]"
-              style={{ animationDelay: `${Math.min(index * 25, 300)}ms` }}
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full opacity-[0.13] blur-2xl transition-opacity group-hover:opacity-25"
-                style={{ background: `linear-gradient(135deg, ${tool.accent[0]}, ${tool.accent[1]})` }}
-              />
-              <div className="flex items-start justify-between">
-                <GlossyToolIcon icon={tool.icon} color={tool.accent[0]} size="md" />
-                <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line text-muted transition-all group-hover:border-ink group-hover:bg-ink group-hover:text-bg">
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </span>
-              </div>
-              <div className="mt-5">
-                <div className="flex items-center gap-2">
-                  <span className="text-[9px] font-extrabold uppercase tracking-[0.13em] text-muted">
-                    {tool.category}
+        <>
+          <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {paginated.map((tool, index) => (
+              <Link
+                key={tool.slug}
+                href={`/${tool.slug}`}
+                className="group group/icon-card relative flex min-h-[188px] flex-col overflow-hidden rounded-2xl border border-line bg-panel p-5 transition-all duration-200 hover:-translate-y-1 hover:border-line-strong hover:shadow-[var(--shadow)]"
+                style={{ animationDelay: `${Math.min(index * 25, 300)}ms` }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full opacity-[0.13] blur-2xl transition-opacity group-hover:opacity-25"
+                  style={{ background: `linear-gradient(135deg, ${tool.accent[0]}, ${tool.accent[1]})` }}
+                />
+                <div className="flex items-start justify-between">
+                  <GlossyToolIcon icon={tool.icon} color={tool.accent[0]} size="md" />
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line text-muted transition-all group-hover:border-ink group-hover:bg-ink group-hover:text-bg">
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </span>
-                  {tool.badge ? <NewBadge /> : null}
                 </div>
-                <h2 className="mt-1.5 font-heading text-[17px] font-bold tracking-[-0.02em] text-ink transition-colors group-hover:text-brand-600 dark:group-hover:text-brand-400">
-                  {tool.name}
-                </h2>
-                <p className="mt-2 line-clamp-2 text-[11.5px] leading-relaxed text-muted">{tool.tagline}</p>
-              </div>
-              <div className="mt-auto flex flex-wrap gap-1 pt-4">
-                {tool.keywords.slice(0, 3).map((keyword) => (
-                  <span key={keyword} className="rounded-md border border-line bg-panel-2 px-1.5 py-0.5 text-[8.5px] font-semibold text-muted">
-                    {keyword}
-                  </span>
-                ))}
-              </div>
-            </Link>
-          ))}
-        </div>
+                <div className="mt-5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[9px] font-extrabold uppercase tracking-[0.13em] text-muted">
+                      {tool.category}
+                    </span>
+                    {tool.badge ? <NewBadge /> : null}
+                  </div>
+                  <h2 className="mt-1.5 font-heading text-[17px] font-bold tracking-[-0.02em] text-ink transition-colors group-hover:text-brand-600 dark:group-hover:text-brand-400">
+                    {tool.name}
+                  </h2>
+                  <p className="mt-2 line-clamp-2 text-[11.5px] leading-relaxed text-muted">{tool.tagline}</p>
+                </div>
+                <div className="mt-auto flex flex-wrap gap-1 pt-4">
+                  {tool.keywords.slice(0, 3).map((keyword) => (
+                    <span key={keyword} className="rounded-md border border-line bg-panel-2 px-1.5 py-0.5 text-[8.5px] font-semibold text-muted">
+                      {keyword}
+                    </span>
+                  ))}
+                </div>
+              </Link>
+            ))}
+          </div>
+
+          <Pagination
+            page={page}
+            totalItems={filtered.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={handlePageChange}
+          />
+        </>
       )}
 
       <div className="mt-12 grid gap-4 overflow-hidden rounded-2xl border border-line bg-ink p-6 text-bg sm:grid-cols-[1fr_auto] sm:items-center sm:p-8">
