@@ -440,6 +440,9 @@ h4,
   .search-field input {
     @apply w-full border-0 bg-transparent text-sm outline-none placeholder:text-muted;
   }
+  .search-field input:focus-visible {
+    outline: none;
+  }
   .search-field kbd {
     @apply inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-mono text-[10px] text-muted;
     border-color: var(--line);
