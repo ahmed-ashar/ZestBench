@@ -424,192 +424,25 @@ export function CodeVisualizerPanel({
   }
 
   return (
-    <div className="border-t border-line bg-bg">
-      {/* Playback Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel-2/80 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+    <div className="grid bg-bg lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      {/* LEFT SIDE: Pure Code Execution View */}
+      <div className="flex min-h-[500px] flex-col border-b border-line bg-[#0f1117] font-mono text-[13px] lg:max-h-[620px] lg:border-b-0 lg:border-r">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-800 bg-[#0b0d12] px-4 py-2.5 text-[11px] text-zinc-400">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-brand-500" />
+            <span className="truncate font-bold text-zinc-200">{filename}</span>
+            <span className="hidden text-zinc-500 sm:inline">· {trace.engine}</span>
+          </div>
           <button
             type="button"
-            className="icon-btn h-8 w-8"
-            disabled={stepIdx === 0}
-            onClick={() => {
-              setPlaying(false);
-              setStepIdx(0);
-            }}
-            title="First step"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 font-sans text-[11px] font-bold text-zinc-200 transition hover:border-brand-500 hover:text-white"
           >
-            <SkipBack className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            disabled={stepIdx === 0}
-            onClick={() => {
-              setPlaying(false);
-              setStepIdx((c) => Math.max(0, c - 1));
-            }}
-          >
-            <ChevronLeft className="h-3.5 w-3.5" /> Prev
-          </button>
-          <button
-            type="button"
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-600 px-3 font-heading text-xs font-bold text-white shadow-xs transition hover:bg-brand-700"
-            onClick={() => {
-              if (stepIdx >= total - 1) setStepIdx(0);
-              setPlaying((p) => !p);
-            }}
-          >
-            {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-            {playing ? "Pause" : "Auto-Step"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            disabled={stepIdx >= total - 1}
-            onClick={() => {
-              setPlaying(false);
-              setStepIdx((c) => Math.min(total - 1, c + 1));
-            }}
-          >
-            Next <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            className="icon-btn h-8 w-8"
-            disabled={stepIdx >= total - 1}
-            onClick={() => {
-              setPlaying(false);
-              setStepIdx(total - 1);
-            }}
-            title="Last step"
-          >
-            <SkipForward className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {/* Step Scrubber */}
-        <div className="flex min-w-[200px] flex-1 items-center gap-3 sm:max-w-md">
-          <span className="shrink-0 font-mono text-[11px] font-bold text-ink">
-            Step {stepIdx + 1} / {total}
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={Math.max(0, total - 1)}
-            value={stepIdx}
-            onChange={(e) => {
-              setPlaying(false);
-              setStepIdx(Number(e.target.value));
-            }}
-            aria-label="Execution step scrubber"
-            className="range flex-1"
-          />
-        </div>
-
-        {/* Speed + Event + Exit */}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Playback speed"
-            value={speedMs}
-            onChange={(e) => setSpeedMs(Number(e.target.value))}
-            className="h-8 rounded-lg border border-line bg-panel px-2 font-mono text-[11px] font-semibold text-ink outline-none"
-          >
-            <option value={1300}>0.5×</option>
-            <option value={750}>1×</option>
-            <option value={350}>2×</option>
-          </select>
-
-          <span
-            className={cn(
-              "rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase",
-              current.event === "exception"
-                ? "bg-red-500/15 text-red-600 dark:text-red-300"
-                : current.event === "return"
-                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                  : current.event === "call"
-                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
-                    : "bg-brand-500/15 text-brand-700 dark:text-brand-300",
-            )}
-          >
-            {current.event} · L{current.line}
-          </span>
-
-          <button type="button" className="btn btn-sm" onClick={onClose}>
             <X className="h-3.5 w-3.5" /> Edit Code
           </button>
         </div>
-      </div>
 
-      {/* Live Plain-English Step Explanation Banner */}
-      {explanation ? (
-        <div
-          className={cn(
-            "flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3",
-            current.event === "exception"
-              ? "bg-red-500/10"
-              : "bg-brand-50/70 dark:bg-brand-500/10",
-          )}
-        >
-          <div className="flex min-w-0 flex-1 items-start gap-2.5">
-            <span
-              className={cn(
-                "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border",
-                current.event === "exception"
-                  ? "border-red-500/30 bg-red-500/15 text-red-600 dark:text-red-300"
-                  : "border-brand-500/30 bg-brand-500/15 text-brand-700 dark:text-brand-300",
-              )}
-            >
-              {current.event === "exception" ? (
-                <AlertTriangle className="h-3.5 w-3.5" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5" />
-              )}
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700 dark:text-brand-300">
-                  What&apos;s happening · Line {current.line}
-                </span>
-              </div>
-              <p className="mt-0.5 font-heading text-[13.5px] font-bold leading-snug text-ink">
-                {explanation.headline}
-              </p>
-              <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
-                {explanation.detail}
-              </p>
-            </div>
-          </div>
-
-          {explanation.diffs.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5 self-center">
-              {explanation.diffs.slice(0, 4).map((diff, i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    "inline-flex items-center rounded-lg border px-2 py-1 font-mono text-[11px] font-bold",
-                    diff.tone === "stdout"
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                      : diff.tone === "created"
-                        ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-                        : "border-brand-500/35 bg-panel text-brand-700 dark:text-brand-200",
-                  )}
-                >
-                  {diff.label}
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* Main Split: Synchronized Line Viewer + Stack/Variables/Stdout */}
-      <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        {/* Left: Synchronized Code Execution View */}
-        <div className="max-h-[480px] overflow-auto border-b border-line bg-[#0f1117] py-3 font-mono text-[13px] lg:border-b-0 lg:border-r">
-          <div className="mb-2 flex items-center justify-between px-4 text-[10.5px] text-zinc-400">
-            <span>{filename} — Live Execution Trace</span>
-            <span>{trace.engine}</span>
-          </div>
+        <div className="flex-1 overflow-auto py-3">
           {lines.map((lineText, idx) => {
             const lineNum = idx + 1;
             const isActive = current.line === lineNum;
@@ -625,23 +458,201 @@ export function CodeVisualizerPanel({
                   !isActive && !isPrev && "text-zinc-300",
                 )}
               >
-                <span className="flex w-10 shrink-0 items-center justify-end gap-1 select-none text-right text-[11px] text-zinc-500">
-                  {isActive ? (
-                    <ArrowRight className="h-3.5 w-3.5 text-brand-400" />
-                  ) : null}
+                <span className="flex w-10 shrink-0 select-none items-center justify-end gap-1 text-right text-[11px] text-zinc-500">
+                  {isActive ? <ArrowRight className="h-3.5 w-3.5 text-brand-400" /> : null}
                   {lineNum}
                 </span>
-                <pre className="whitespace-pre-wrap break-all leading-[1.6]">
+                <pre className="whitespace-pre-wrap break-all leading-[1.65]">
                   {lineText || " "}
                 </pre>
               </div>
             );
           })}
         </div>
+      </div>
 
-        {/* Right: Call Stack, Variables & Incremental Stdout */}
-        <div className="flex max-h-[480px] flex-col overflow-auto bg-panel">
-          <div className="flex-1 space-y-4 p-4">
+      {/* RIGHT SIDE: Step Controls, Live Explanation, Variables & Output */}
+      <div className="flex min-h-[500px] flex-col bg-panel lg:max-h-[620px]">
+        {/* Step Playback & Scrubber */}
+        <div className="space-y-2.5 border-b border-line bg-panel-2/80 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                className="icon-btn h-8 w-8"
+                disabled={stepIdx === 0}
+                onClick={() => {
+                  setPlaying(false);
+                  setStepIdx(0);
+                }}
+                title="First step"
+              >
+                <SkipBack className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={stepIdx === 0}
+                onClick={() => {
+                  setPlaying(false);
+                  setStepIdx((c) => Math.max(0, c - 1));
+                }}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" /> Prev
+              </button>
+              <button
+                type="button"
+                className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-600 px-3 font-heading text-xs font-bold text-white shadow-xs transition hover:bg-brand-700"
+                onClick={() => {
+                  if (stepIdx >= total - 1) setStepIdx(0);
+                  setPlaying((p) => !p);
+                }}
+              >
+                {playing ? (
+                  <Pause className="h-3.5 w-3.5" />
+                ) : (
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                )}
+                {playing ? "Pause" : "Auto-Step"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={stepIdx >= total - 1}
+                onClick={() => {
+                  setPlaying(false);
+                  setStepIdx((c) => Math.min(total - 1, c + 1));
+                }}
+              >
+                Next <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                className="icon-btn h-8 w-8"
+                disabled={stepIdx >= total - 1}
+                onClick={() => {
+                  setPlaying(false);
+                  setStepIdx(total - 1);
+                }}
+                title="Last step"
+              >
+                <SkipForward className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Playback speed"
+                value={speedMs}
+                onChange={(e) => setSpeedMs(Number(e.target.value))}
+                className="h-8 rounded-lg border border-line bg-panel px-2 font-mono text-[11px] font-semibold text-ink outline-none"
+              >
+                <option value={1300}>0.5×</option>
+                <option value={750}>1×</option>
+                <option value={350}>2×</option>
+              </select>
+
+              <span
+                className={cn(
+                  "rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase",
+                  current.event === "exception"
+                    ? "bg-red-500/15 text-red-600 dark:text-red-300"
+                    : current.event === "return"
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                      : current.event === "call"
+                        ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                        : "bg-brand-500/15 text-brand-700 dark:text-brand-300",
+                )}
+              >
+                {current.event} · L{current.line}
+              </span>
+            </div>
+          </div>
+
+          {/* Step Scrubber Row */}
+          <div className="flex items-center gap-3">
+            <span className="shrink-0 font-mono text-[11px] font-bold text-ink">
+              Step {stepIdx + 1} / {total}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0, total - 1)}
+              value={stepIdx}
+              onChange={(e) => {
+                setPlaying(false);
+                setStepIdx(Number(e.target.value));
+              }}
+              aria-label="Execution step scrubber"
+              className="range flex-1"
+            />
+            <span className="hidden shrink-0 font-mono text-[10px] text-muted sm:inline">
+              ← / → keys
+            </span>
+          </div>
+        </div>
+
+        {/* Live Step Explanation Card (inside Inspector side) */}
+        {explanation ? (
+          <div
+            className={cn(
+              "border-b border-line px-4 py-3",
+              current.event === "exception"
+                ? "bg-red-500/10"
+                : "bg-brand-50/70 dark:bg-brand-500/10",
+            )}
+          >
+            <div className="flex items-start gap-2.5">
+              <span
+                className={cn(
+                  "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border",
+                  current.event === "exception"
+                    ? "border-red-500/30 bg-red-500/15 text-red-600 dark:text-red-300"
+                    : "border-brand-500/30 bg-brand-500/15 text-brand-700 dark:text-brand-300",
+                )}
+              >
+                {current.event === "exception" ? (
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700 dark:text-brand-300">
+                  What&apos;s happening · Line {current.line}
+                </span>
+                <p className="mt-0.5 font-heading text-[13.5px] font-bold leading-snug text-ink">
+                  {explanation.headline}
+                </p>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
+                  {explanation.detail}
+                </p>
+                {explanation.diffs.length > 0 ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {explanation.diffs.slice(0, 4).map((diff, i) => (
+                      <span
+                        key={i}
+                        className={cn(
+                          "inline-flex items-center rounded-lg border px-2 py-0.5 font-mono text-[11px] font-bold",
+                          diff.tone === "stdout"
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : diff.tone === "created"
+                              ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                              : "border-brand-500/35 bg-panel text-brand-700 dark:text-brand-200",
+                        )}
+                      >
+                        {diff.label}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Frames & Variables */}
+        <div className="flex-1 space-y-4 overflow-auto p-4">
             {/* Call Stack & Memory Frames */}
             <div>
               <div className="mb-2 flex items-center justify-between">
@@ -761,16 +772,10 @@ export function CodeVisualizerPanel({
             <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
               <Terminal className="h-3.5 w-3.5 text-brand-400" /> Output at Step {stepIdx + 1}
             </div>
-            <pre className="max-h-[110px] overflow-auto whitespace-pre-wrap font-mono text-xs text-emerald-300">
+            <pre className="max-h-[120px] overflow-auto whitespace-pre-wrap font-mono text-xs text-emerald-300">
               {current.stdout || "(no output printed yet)"}
             </pre>
           </div>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-panel-2 px-4 py-2 text-[11px] text-muted">
-        <span>Tip: Use ← and → arrow keys to step backward &amp; forward</span>
-        <span>Real runtime state trace · ZestBench Visualizer</span>
       </div>
     </div>
   );
