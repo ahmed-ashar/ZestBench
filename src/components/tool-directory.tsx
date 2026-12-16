@@ -46,8 +46,8 @@ export function ToolDirectory({
             <span className="text-accent">One clean workflow.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-muted">
-            Generate CSS, prepare content, and process images without installing anything. Every tool runs in your
-            browser, so your files stay on your device.
+            Generate CSS, run 18 online compilers, format dev data, merge PDFs, and edit images without installing
+            anything. Fast, free, and zero sign-ups.
           </p>
         </div>
         <div className="panel p-5">
@@ -56,24 +56,33 @@ export function ToolDirectory({
             <span className="chip chip-accent">{tools.length} tools</span>
           </div>
           <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-            {categories.map((item) => (
-              <div key={item} className="rounded-xl border border-line bg-panel-2 px-2 py-2.5">
-                <p className="font-mono text-lg font-bold">{tools.filter((tool) => tool.category === item).length}</p>
-                <p className="mt-0.5 text-[8px] font-bold uppercase tracking-wide text-muted">
-                  {categoryInfo[item].slug}
-                </p>
-              </div>
-            ))}
+            {categories.map((item) => {
+              const isWide = item === "Online Compilers";
+              return (
+                <div
+                  key={item}
+                  className={cn(
+                    "rounded-xl border border-line bg-panel-2 px-2 py-2.5",
+                    isWide && "col-span-3 flex items-center justify-between px-3.5 py-2 text-left",
+                  )}
+                >
+                  <p className="font-mono text-lg font-bold">{tools.filter((tool) => tool.category === item).length}</p>
+                  <p className="mt-0.5 text-[8.5px] font-bold uppercase tracking-wide text-muted">
+                    {isWide ? "Online Compilers" : categoryInfo[item].slug}
+                  </p>
+                </div>
+              );
+            })}
           </div>
           <p className="mt-4 text-[10.5px] leading-relaxed text-muted">
-            No uploads, no accounts, no watermarks. Just open a tool and work.
+            No accounts, no watermarks. Just open a tool and start working.
           </p>
         </div>
       </div>
 
-      <div className="sticky top-[68px] z-20 -mx-2 mt-10 border-y border-line bg-bg/90 px-2 py-3 backdrop-blur-md">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="search-field max-w-md flex-1 lg:max-w-sm">
+      <div className="sticky top-[70px] z-20 -mx-4 mt-10 border-y border-line bg-bg/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="search-field w-full flex-1 lg:max-w-sm">
             <Search className="h-4 w-4 shrink-0" />
             <input
               value={query}
@@ -89,12 +98,12 @@ export function ToolDirectory({
               <kbd>{tools.length}</kbd>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <SlidersHorizontal className="mr-1 h-3.5 w-3.5 text-muted" />
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:flex-wrap lg:overflow-visible lg:pb-0">
+            <SlidersHorizontal className="mr-0.5 h-3.5 w-3.5 shrink-0 text-muted" />
             <button
               type="button"
               onClick={() => setCategory("all")}
-              className={cn("chip", category === "all" && "chip-accent")}
+              className={cn("chip shrink-0", category === "all" && "chip-accent")}
             >
               All
             </button>
@@ -103,12 +112,12 @@ export function ToolDirectory({
                 key={item}
                 type="button"
                 onClick={() => setCategory(item)}
-                className={cn("chip", category === item && "chip-accent")}
+                className={cn("chip shrink-0", category === item && "chip-accent")}
               >
-                {item.replace(" Tools", "").replace(" Generators", "")}
+                {item.replace(" Tools", "").replace(" Generators", "").replace("Online ", "")}
               </button>
             ))}
-            <span className="ml-auto hidden font-mono text-[10px] text-muted sm:block">
+            <span className="ml-auto hidden shrink-0 font-mono text-[10px] text-muted sm:block">
               {filtered.length} shown
             </span>
           </div>
