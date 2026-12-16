@@ -19,6 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { ScrollStrip } from "@/components/scroll-strip";
 import { NewBadge, StudioToolIcon } from "@/components/tool-icon";
 import { categoryCounts, categoryInfo, categoryList, tools } from "@/lib/tools";
 import { cn } from "@/lib/utils";
@@ -353,12 +354,12 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1">
+          <ScrollStrip className="mt-5" listClassName="gap-2 pb-1">
             {categoryFilters.map((category) => (
               <button
                 key={category}
                 type="button"
-                className="filter-pill"
+                className="filter-pill shrink-0"
                 data-active={activeCategory === category}
                 onClick={() => setActiveCategory(category)}
               >
@@ -370,7 +371,7 @@ export default function HomePage() {
                 </span>
               </button>
             ))}
-          </div>
+          </ScrollStrip>
 
           {filteredTools.length > 0 ? (
             <div

@@ -3,6 +3,7 @@
 import { ArrowRight, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { ScrollStrip } from "@/components/scroll-strip";
 import { GlossyToolIcon, NewBadge } from "@/components/tool-icon";
 import { categoryInfo, tools, type ToolCategory } from "@/lib/tools";
 import { cn } from "@/lib/utils";
@@ -82,8 +83,8 @@ export function ToolDirectory({
 
       <div className="sticky top-[70px] z-20 -mx-4 mt-10 border-y border-line bg-bg/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="search-field w-full flex-1 lg:max-w-sm">
-            <Search className="h-4 w-4 shrink-0" />
+          <div className="search-field !h-11 w-full shrink-0 lg:max-w-sm lg:flex-1">
+            <Search className="h-4 w-4 shrink-0 text-muted" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -98,8 +99,15 @@ export function ToolDirectory({
               <kbd>{tools.length}</kbd>
             )}
           </div>
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:flex-wrap lg:overflow-visible lg:pb-0">
-            <SlidersHorizontal className="mr-0.5 h-3.5 w-3.5 shrink-0 text-muted" />
+          <ScrollStrip
+            className="w-full lg:w-auto lg:max-w-[calc(100%-360px)]"
+            leading={<SlidersHorizontal className="mr-0.5 h-3.5 w-3.5 text-muted" />}
+            trailing={
+              <span className="hidden pl-1.5 font-mono text-[10px] text-muted sm:inline-block">
+                {filtered.length} shown
+              </span>
+            }
+          >
             <button
               type="button"
               onClick={() => setCategory("all")}
@@ -117,10 +125,7 @@ export function ToolDirectory({
                 {item.replace(" Tools", "").replace(" Generators", "").replace("Online ", "")}
               </button>
             ))}
-            <span className="ml-auto hidden shrink-0 font-mono text-[10px] text-muted sm:block">
-              {filtered.length} shown
-            </span>
-          </div>
+          </ScrollStrip>
         </div>
       </div>
 
