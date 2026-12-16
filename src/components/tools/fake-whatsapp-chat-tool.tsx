@@ -83,7 +83,7 @@ const initialItems: ChatItem[] = [
   {
     id: "m3",
     kind: "incoming",
-    text: "26 free browser-based tools for devs & creators — gradients, screenshot mockups, and image utilities 🚀",
+    text: "39 free browser-based tools for devs & creators — CSS, JSON, PDFs, mockups, and image utilities 🚀",
     time: "5:15 PM",
     ticks: "none",
   },

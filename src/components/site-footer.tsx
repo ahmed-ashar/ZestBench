@@ -36,25 +36,42 @@ export function SiteFooter() {
       />
 
       <div className="container-fb relative">
-        <div className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_repeat(3,1fr)_0.85fr]">
-          {/* Brand Column */}
-          <div className="sm:col-span-2 lg:col-span-1">
+        {/* Top Row: Brand & Workbench links */}
+        <div className="flex flex-col gap-6 border-b border-zinc-800/80 py-10 lg:flex-row lg:items-center lg:justify-between">
+          <div>
             <Link href="/" className="inline-flex transition hover:opacity-85">
               <BrandLockup inverted />
             </Link>
-            <p className="mt-4 max-w-[30ch] text-[13px] leading-relaxed text-zinc-400">
-              A local-first workbench of {tools.length} browser-native utilities for CSS, mockups,
-              and image processing. Zero uploads, zero accounts.
+            <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-zinc-400">
+              A local-first workbench of {tools.length} browser-native utilities for CSS, developers,
+              PDFs, images, and everyday productivity. Zero uploads, zero accounts.
             </p>
-            <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-brand-500/30 bg-brand-500/10 px-3 py-1.5 font-mono text-[11px] font-semibold text-brand-200">
+          </div>
+
+          <div className="flex flex-col items-start gap-3 lg:items-end">
+            <div className="inline-flex items-center gap-2 rounded-full border border-brand-500/30 bg-brand-500/10 px-3 py-1.5 font-mono text-[11px] font-semibold text-brand-200">
               <span className="h-2 w-2 rounded-full bg-brand-400" />
               100% client-side execution
             </div>
+            <nav aria-label="Footer company links" className="flex flex-wrap gap-x-4 gap-y-2">
+              {company.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="text-xs font-medium text-zinc-300/85 transition hover:text-white"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
           </div>
+        </div>
 
+        {/* Tool Categories Grid (6 balanced columns on desktop) */}
+        <div className="grid grid-cols-2 gap-8 py-12 sm:grid-cols-3 lg:grid-cols-6">
           {categoryList.map((cat) => (
             <div key={cat}>
-              <h2 className="font-heading text-xs font-bold uppercase tracking-[0.16em] text-brand-400">
+              <h2 className="font-heading text-xs font-bold uppercase tracking-[0.15em] text-brand-400">
                 {cat}
               </h2>
               <ul className="mt-3.5 space-y-2">
@@ -70,31 +87,13 @@ export function SiteFooter() {
                           className="h-1.5 w-1.5 shrink-0 rounded-full"
                           style={{ backgroundColor: tool.accent[0] }}
                         />
-                        {tool.name}
+                        <span className="leading-snug">{tool.name}</span>
                       </Link>
                     </li>
                   ))}
               </ul>
             </div>
           ))}
-
-          <div>
-            <h2 className="font-heading text-xs font-bold uppercase tracking-[0.16em] text-brand-400">
-              Workbench
-            </h2>
-            <ul className="mt-3.5 space-y-2">
-              {company.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="text-xs font-medium text-zinc-300/85 transition hover:text-white"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
         </div>
 
         <div className="flex flex-col gap-3 border-t border-zinc-800 py-6 text-xs text-zinc-400 sm:flex-row sm:items-center sm:justify-between">

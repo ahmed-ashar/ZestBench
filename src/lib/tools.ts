@@ -1,4 +1,10 @@
-export type ToolCategory = "CSS Generators" | "Content Tools" | "Image Tools";
+export type ToolCategory =
+  | "CSS Generators"
+  | "Content Tools"
+  | "Image Tools"
+  | "Developer Tools"
+  | "PDF Tools"
+  | "Utility Tools";
 
 export interface ToolFaq {
   q: string;
@@ -41,6 +47,24 @@ export const categoryInfo: Record<
     blurb: "Compress, resize, crop, filter, and inspect images without uploading a single byte.",
     icon: "Image",
     color: "#0284c7",
+  },
+  "Developer Tools": {
+    slug: "dev",
+    blurb: "Format JSON, decode JWTs, test regex, diff code, and capture syntax-highlighted code shots.",
+    icon: "Braces",
+    color: "#2563eb",
+  },
+  "PDF Tools": {
+    slug: "pdf",
+    blurb: "Merge, split, and convert PDFs and images locally in your browser with zero uploads.",
+    icon: "FileStack",
+    color: "#dc2626",
+  },
+  "Utility Tools": {
+    slug: "utility",
+    blurb: "Generate QR codes, passwords, UUIDs, WCAG color scales, word counts, and OG meta tags.",
+    icon: "QrCode",
+    color: "#0d9488",
   },
 };
 
@@ -973,6 +997,422 @@ export const tools: Tool[] = [
       },
     ],
   },
+  {
+    slug: "json-formatter",
+    name: "JSON Formatter & Converter",
+    tagline: "Validate, beautify, minify JSON, and convert to YAML, CSV, or TypeScript interfaces instantly.",
+    description:
+      "Format and validate JSON payloads locally with instant error pinpointing, key statistics, and one-click conversion to YAML, CSV, or TypeScript types.",
+    category: "Developer Tools",
+    icon: "Braces",
+    badge: "New",
+    accent: ["#2563eb", "#3b82f6"],
+    keywords: ["json formatter", "json validator", "json to yaml", "json to csv", "json to typescript", "minify json"],
+    intro: [
+      "JSON Formatter & Converter parses, validates, beautifies, and transforms JSON payloads right in your browser without sending sensitive API responses to a server.",
+      "Switch tabs to view minified JSON, clean YAML, spreadsheet-ready CSV (for arrays of objects), or inferred TypeScript interfaces ready to paste into your codebase.",
+    ],
+    features: [
+      "Instant JSON validation with clear syntax error messages",
+      "Beautify (2 or 4 spaces), minify, and sort keys alphabetically",
+      "One-click conversion to YAML, CSV, and TypeScript interfaces",
+      "Payload statistics: size, key count, and nesting depth",
+    ],
+    faqs: [
+      {
+        q: "Is my JSON payload sent anywhere?",
+        a: "No. Parsing, formatting, and conversion run 100% locally in your browser tab.",
+      },
+      {
+        q: "When does JSON to CSV work best?",
+        a: "CSV conversion works best on arrays of flat objects (like API lists or database exports). Nested values are safely JSON-stringified inside cells.",
+      },
+    ],
+  },
+  {
+    slug: "code-screenshot-generator",
+    name: "Code Screenshot Generator",
+    tagline: "Turn code snippets into crisp, syntax-highlighted presentation graphics with gradient frames.",
+    description:
+      "Style JavaScript, TypeScript, Python, HTML, CSS, SQL, and Bash snippets with themes, window chrome, line numbers, and 1×–3× PNG/JPG/WebP/PDF export.",
+    category: "Developer Tools",
+    icon: "FileCode2",
+    badge: "New",
+    accent: ["#ea580c", "#f59e0b"],
+    keywords: ["code screenshot", "carbon", "ray.so", "code image", "syntax highlight", "snippet image"],
+    intro: [
+      "Code Screenshot Generator turns raw source code into shareable, studio-grade images for docs, blogs, X/Twitter threads, and slide decks.",
+      "Pick a syntax theme, customize the filename, window style, padding, line numbers, and gradient backdrop, then copy directly to clipboard or export crisp 1×–3× PNG, JPG, WebP, or PDF.",
+    ],
+    features: [
+      "Syntax highlighting for JS/TS, Python, HTML, CSS, JSON, SQL, and Bash",
+      "Curated dark & light editor themes with macOS or minimal window chrome",
+      "Vibrant gradient backdrops, custom font size, padding, and line numbers",
+      "Copy PNG to clipboard or download PNG, JPG, WebP, or PDF up to 3×",
+    ],
+    faqs: [
+      {
+        q: "Are my code snippets uploaded to a server?",
+        a: "Never. Highlighting and canvas rendering happen completely inside your browser.",
+      },
+      {
+        q: "What resolution should I use for social media?",
+        a: "2× Retina HD produces razor-sharp typography on X, LinkedIn, and high-DPI screens.",
+      },
+    ],
+  },
+  {
+    slug: "jwt-decoder",
+    name: "JWT Decoder & Inspector",
+    tagline: "Decode JWT headers, payloads, and expiration timestamps locally with zero network requests.",
+    description:
+      "Inspect JSON Web Tokens safely in your browser. View decoded header and payload claims, human-readable iat/exp timestamps, and expiration status.",
+    category: "Developer Tools",
+    icon: "KeyRound",
+    badge: "New",
+    accent: ["#7c3aed", "#a855f7"],
+    keywords: ["jwt decoder", "jwt inspector", "json web token", "decode jwt", "auth token"],
+    intro: [
+      "JWT Decoder & Inspector parses Base64URL-encoded JSON Web Tokens directly in browser memory so you never have to paste production tokens into an online server.",
+      "Inspect the algorithm header, formatted payload JSON, signature segment, and automatically translated iat, nbf, and exp dates with a clear active/expired indicator.",
+    ],
+    features: [
+      "100% client-side decoding — tokens never leave your device",
+      "Formatted Header, Payload, and Signature breakdown",
+      "Automatic Unix timestamp translation for iat, exp, and nbf claims",
+      "One-click copy for decoded header or payload JSON",
+    ],
+    faqs: [
+      {
+        q: "Does this verify the cryptographic signature?",
+        a: "This tool decodes and inspects token claims locally without needing your secret key. Signature verification should always be performed on your backend with your private/public key.",
+      },
+      {
+        q: "Is it safe to paste a real JWT here?",
+        a: "Decoding runs purely in client-side JavaScript with zero network calls. Even so, treat live bearer tokens carefully and clear the field when finished.",
+      },
+    ],
+  },
+  {
+    slug: "diff-checker",
+    name: "Text & Code Diff Checker",
+    tagline: "Compare two text or code blocks side-by-side or unified with instant line-by-line highlights.",
+    description:
+      "Spot every added, removed, and unchanged line between two versions of text or source code with Split and Unified views plus copyable patch output.",
+    category: "Developer Tools",
+    icon: "GitCompare",
+    badge: "New",
+    accent: ["#059669", "#10b981"],
+    keywords: ["diff checker", "text compare", "code diff", "compare files", "unified diff"],
+    intro: [
+      "Text & Code Diff Checker computes an exact line-by-line diff between two snippets right in your browser. Quickly review config edits, JSON changes, copy revisions, or refactored code.",
+      "Toggle between Side-by-Side Split and Unified views, ignore whitespace or case differences, swap inputs, and copy a standard unified diff snippet.",
+    ],
+    features: [
+      "Accurate LCS line-by-line diff engine with added/removed counts",
+      "Switchable Split (side-by-side) and Unified diff layouts",
+      "Ignore whitespace and case-insensitive comparison toggles",
+      "Swap panels, load sample diff, or copy unified patch output",
+    ],
+    faqs: [
+      {
+        q: "Can I compare large config or JSON files?",
+        a: "Yes. The diff runs locally in memory and highlights every insertion and deletion immediately.",
+      },
+      {
+        q: "What does Unified view do?",
+        a: "Unified view merges both versions into a single git-style stream prefixed with + and - markers.",
+      },
+    ],
+  },
+  {
+    slug: "regex-tester",
+    name: "Regex Tester",
+    tagline: "Test regular expressions live with highlighted matches, capture groups, and common patterns.",
+    description:
+      "Build and debug JavaScript regular expressions interactively with flag toggles, live inline match highlighting, capture group tables, and replace preview.",
+    category: "Developer Tools",
+    icon: "Regex",
+    badge: "New",
+    accent: ["#d97706", "#f59e0b"],
+    keywords: ["regex tester", "regular expression", "regex debugger", "regex replace", "pattern matcher"],
+    intro: [
+      "Regex Tester evaluates JavaScript regular expressions as you type, highlighting every match inline and listing capture groups with exact character indexes.",
+      "Use built-in cheat-sheet presets for emails, URLs, hex colors, dates, and IPv4 addresses, and preview string replacements with $1/$2 backreferences.",
+    ],
+    features: [
+      "Live inline match highlighting with syntax error diagnostics",
+      "Interactive flag toggles: g, i, m, s, and u",
+      "Detailed match & capture group inspector table",
+      "Live Find & Replace preview plus common pattern presets",
+    ],
+    faqs: [
+      {
+        q: "Which regex flavor is used?",
+        a: "It uses your browser's native ECMAScript (JavaScript) RegExp engine, so behavior matches modern JS and TypeScript apps.",
+      },
+      {
+        q: "Can I test replacement patterns?",
+        a: "Yes. Enter a replacement template (including $1, $2, or $&) to preview the transformed text immediately.",
+      },
+    ],
+  },
+  {
+    slug: "images-to-pdf",
+    name: "Images to PDF",
+    tagline: "Combine multiple PNG, JPG, or WebP images into a single clean PDF locally in your browser.",
+    description:
+      "Upload, reorder, and merge multiple images into one PDF with A4, Letter, or Fit-to-Image page sizes, portrait/landscape layout, and margin controls.",
+    category: "PDF Tools",
+    icon: "FileImage",
+    badge: "New",
+    accent: ["#dc2626", "#ef4444"],
+    keywords: ["images to pdf", "jpg to pdf", "png to pdf", "combine images pdf", "photo to pdf"],
+    intro: [
+      "Images to PDF turns receipts, scans, mockups, or photo sets into a clean multi-page PDF without uploading anything to the cloud.",
+      "Add multiple files, reorder pages with one click, choose A4, US Letter, or exact image-fit sizing, adjust margins and orientation, and download your finished PDF immediately.",
+    ],
+    features: [
+      "Batch upload PNG, JPG, and WebP images with instant thumbnails",
+      "Reorder or remove pages before building the PDF",
+      "A4, US Letter, or Fit-to-Image page modes with custom margins",
+      "100% browser-based PDF generation — zero server uploads",
+    ],
+    faqs: [
+      {
+        q: "Is there a page limit?",
+        a: "There is no artificial limit; everything runs in your browser memory, so dozens of typical images convert smoothly.",
+      },
+      {
+        q: "Can I match each PDF page to the image's exact aspect ratio?",
+        a: "Yes. Pick the Fit Image page size mode so every page matches its image cleanly with zero empty whitespace.",
+      },
+    ],
+  },
+  {
+    slug: "pdf-merger-splitter",
+    name: "Merge & Split PDF",
+    tagline: "Combine multiple PDFs or extract exact page ranges right inside your browser.",
+    description:
+      "Merge several PDF files in custom order or split and extract specific pages (e.g. 1-3, 5, 8-10) locally using client-side PDF processing.",
+    category: "PDF Tools",
+    icon: "FileStack",
+    badge: "New",
+    accent: ["#e11d48", "#f43f5e"],
+    keywords: ["merge pdf", "split pdf", "combine pdf", "extract pdf pages", "free pdf merger"],
+    intro: [
+      "Merge & Split PDF gives you two essential document workflows in one private browser studio. Combine multiple contracts, invoices, or decks in any order, or pull out specific pages into a fresh PDF.",
+      "Powered locally by pdf-lib in your browser tab, sensitive documents never leave your computer.",
+    ],
+    features: [
+      "Merge multiple PDFs with instant page counts and custom order",
+      "Split & extract custom page ranges like 1-3, 5, 8-12",
+      "Option to split every page into individual PDFs inside a ZIP",
+      "100% private local processing — no file uploads",
+    ],
+    faqs: [
+      {
+        q: "Are my PDFs uploaded to a cloud server?",
+        a: "No. Reading, merging, and splitting happen locally inside your browser tab.",
+      },
+      {
+        q: "How do I specify pages when splitting?",
+        a: "Enter comma-separated page numbers or ranges such as 1-3, 5, 7-9 to extract only those pages into a new PDF.",
+      },
+    ],
+  },
+  {
+    slug: "pdf-to-images",
+    name: "PDF to Images",
+    tagline: "Render PDF pages as crisp PNG, JPG, or WebP images locally and download individually or as ZIP.",
+    description:
+      "Convert every page of a PDF into high-resolution PNG, JPG, or WebP images directly in your browser with resolution scaling and bulk ZIP export.",
+    category: "PDF Tools",
+    icon: "FileOutput",
+    badge: "New",
+    accent: ["#c2410c", "#ea580c"],
+    keywords: ["pdf to png", "pdf to jpg", "pdf to images", "extract pdf pages as images", "pdf converter"],
+    intro: [
+      "PDF to Images uses client-side PDF rendering to turn document pages into sharp PNG, JPG, or WebP images without uploading confidential files.",
+      "Choose your render scale (1×, 1.5×, or 2× HD), preview every rendered page right in the grid, and save individual pages or grab the full set in one ZIP archive.",
+    ],
+    features: [
+      "Client-side PDF rendering with instant per-page image previews",
+      "Export as PNG, JPG, or WebP with adjustable quality & scale",
+      "Download single pages or batch-download all pages as a ZIP",
+      "100% private — your PDF stays on your device",
+    ],
+    faqs: [
+      {
+        q: "Which output image formats are supported?",
+        a: "PNG for lossless text/diagrams, JPG for smaller photo-heavy pages, and WebP for modern web use.",
+      },
+      {
+        q: "How do I get sharper text in exported pages?",
+        a: "Increase the render scale to 2× HD before rendering or re-rendering the pages.",
+      },
+    ],
+  },
+  {
+    slug: "qr-code-generator",
+    name: "QR Code Generator",
+    tagline: "Create custom QR codes for URLs, Wi-Fi, email, or WhatsApp with colors, logos, and PNG/SVG export.",
+    description:
+      "Generate crisp QR codes for links, Wi-Fi networks, WhatsApp chats, or plain text with custom colors, error correction, optional center logo, and SVG/PNG download.",
+    category: "Utility Tools",
+    icon: "QrCode",
+    badge: "New",
+    accent: ["#0d9488", "#14b8a6"],
+    keywords: ["qr code generator", "wifi qr code", "svg qr code", "whatsapp qr code", "free qr maker"],
+    intro: [
+      "QR Code Generator builds crisp, scannable QR codes for websites, Wi-Fi credentials, WhatsApp links, email drafts, or text snippets — with zero tracking redirects and zero expiration.",
+      "Customize foreground and background colors, pick error-correction strength, upload a center logo mark, and export high-resolution PNG or infinite-scale vector SVG.",
+    ],
+    features: [
+      "Dedicated modes for URL/Text, Wi-Fi login, Email, and WhatsApp",
+      "Custom foreground/background colors, quiet-zone margin, and error correction",
+      "Optional center brand logo overlay with safe background padding",
+      "Direct static QR codes — never expire, PNG & SVG export + Copy Image",
+    ],
+    faqs: [
+      {
+        q: "Do these QR codes ever expire?",
+        a: "Never. The data is encoded directly into the QR matrix with no tracking redirect server.",
+      },
+      {
+        q: "Which error correction level should I pick if I add a center logo?",
+        a: "Use H (High, 30%) so cameras can still scan the QR code reliably even with a logo in the center.",
+      },
+    ],
+  },
+  {
+    slug: "color-contrast-palette",
+    name: "Contrast & Tailwind Palette",
+    tagline: "Check WCAG AA/AAA color contrast ratios and generate full 50–950 Tailwind color shade scales.",
+    description:
+      "Test text/background WCAG contrast ratios live and generate balanced 50–950 Tailwind CSS & CSS-variable color palettes from any single hex code.",
+    category: "Utility Tools",
+    icon: "Contrast",
+    badge: "New",
+    accent: ["#4f46e5", "#6366f1"],
+    keywords: ["wcag contrast checker", "color contrast", "tailwind palette generator", "50 950 shades", "accessibility"],
+    intro: [
+      "Contrast & Tailwind Palette pairs two everyday design-system checks in one workspace: verify WCAG 2.1 AA and AAA legibility ratios for normal and large text, and turn any brand hex into a complete 50–950 shade scale.",
+      "Click any shade to copy its hex value, or copy the full Tailwind config object and CSS custom properties in one click.",
+    ],
+    features: [
+      "Live WCAG 2.1 contrast ratio calculation with AA/AAA pass & fail badges",
+      "One-click color swap and live UI button/card contrast preview",
+      "Automatic 50–950 Tailwind shade scale generator from any base hex",
+      "Copy-ready CSS custom properties and Tailwind theme snippets",
+    ],
+    faqs: [
+      {
+        q: "What contrast ratio is required for WCAG AA?",
+        a: "At least 4.5:1 for normal body text and 3:1 for large text (18pt+ or 14pt+ bold) and UI components.",
+      },
+      {
+        q: "How are the 50–950 shades generated?",
+        a: "The tool computes perceptual lightness tints toward white (50–400) and shades toward deep neutral (600–950) anchored around your chosen 500 base hex.",
+      },
+    ],
+  },
+  {
+    slug: "word-counter-case-converter",
+    name: "Word Counter & Case Converter",
+    tagline: "Count words, characters, and reading time — and convert text to camelCase, snake_case, slugs, and more.",
+    description:
+      "Analyze text statistics (words, characters, sentences, reading time, top keywords) and transform case styles or clean up duplicate lines in one click.",
+    category: "Utility Tools",
+    icon: "CaseSensitive",
+    badge: "New",
+    accent: ["#0284c7", "#38bdf8"],
+    keywords: ["word counter", "character counter", "case converter", "camelcase", "snake case", "slug generator"],
+    intro: [
+      "Word Counter & Case Converter combines live copy analytics with fast developer & writer text transformations. Track word count, characters with/without spaces, sentences, paragraphs, and estimated reading time.",
+      "Instantly convert text into UPPERCASE, lowercase, Title Case, Sentence case, camelCase, PascalCase, snake_case, kebab-case, or URL slugs, and strip extra whitespace or duplicate lines.",
+    ],
+    features: [
+      "Live counts for words, characters, sentences, paragraphs, and reading time",
+      "One-click transforms: Title, Sentence, UPPER, lower, camel, Pascal, snake, kebab",
+      "Cleanup actions: trim extra spaces, remove blank lines, deduplicate lines",
+      "Top recurring keywords summary for SEO & editing",
+    ],
+    faqs: [
+      {
+        q: "How is reading time estimated?",
+        a: "Reading time is estimated at 200 words per minute, and speaking time at 130 words per minute.",
+      },
+      {
+        q: "Can I convert variable names between camelCase and snake_case?",
+        a: "Yes. The smart tokenizer splits spaces, hyphens, underscores, and camelCase boundaries cleanly.",
+      },
+    ],
+  },
+  {
+    slug: "password-uuid-generator",
+    name: "Password & UUID Generator",
+    tagline: "Generate cryptographically strong passwords, memorable passphrases, and bulk UUID v4 / NanoIDs.",
+    description:
+      "Create high-entropy random passwords and passphrases with strength telemetry, or batch-generate up to 100 standard UUID v4 and NanoID strings locally.",
+    category: "Utility Tools",
+    icon: "Shield",
+    badge: "New",
+    accent: ["#16a34a", "#22c55e"],
+    keywords: ["password generator", "passphrase generator", "uuid generator", "uuid v4", "nanoid", "strong password"],
+    intro: [
+      "Password & UUID Generator uses your browser's Web Crypto API (crypto.getRandomValues / crypto.randomUUID) to generate secure credentials and unique identifiers with zero server contact.",
+      "Customize password length, symbols, ambiguous-character exclusion, or switch to the UUID/ID tab to generate up to 100 UUID v4 or compact NanoIDs ready to copy.",
+    ],
+    features: [
+      "Cryptographically secure randomness via window.crypto",
+      "Random password & diceware-style passphrase modes with entropy bit meter",
+      "Bulk UUID v4 and custom-length NanoID generator (1–100 at once)",
+      "Uppercase, no-hyphens, and one-click copy-all controls",
+    ],
+    faqs: [
+      {
+        q: "Are generated passwords stored or sent anywhere?",
+        a: "Never. Everything is generated locally in memory via the Web Crypto API and disappears when you close the tab.",
+      },
+      {
+        q: "What makes a password strong?",
+        a: "Length and unpredictability. Aim for 16+ random characters (~100+ bits of entropy) or a 4–5 word random passphrase.",
+      },
+    ],
+  },
+  {
+    slug: "og-meta-previewer",
+    name: "OG & Meta Tag Previewer",
+    tagline: "Preview how links appear on X, LinkedIn, WhatsApp, and Google Search — and copy clean HTML meta tags.",
+    description:
+      "Design and test Open Graph, Twitter Card, and SEO meta tags with live social share previews, length indicators, and copy-ready HTML & Next.js snippets.",
+    category: "Utility Tools",
+    icon: "Globe",
+    badge: "New",
+    accent: ["#9333ea", "#a855f7"],
+    keywords: ["og preview", "open graph generator", "meta tag generator", "twitter card preview", "seo preview"],
+    intro: [
+      "OG & Meta Tag Previewer shows exactly how your title, description, and 1200×630 share image render across Google Search, X (Twitter), LinkedIn, and WhatsApp before you deploy.",
+      "Check recommended title and description character budgets at a glance, test a local image upload, and copy clean HTML <meta> tags or a Next.js Metadata object.",
+    ],
+    features: [
+      "Live previews for Google Search, X Large Card, LinkedIn, and WhatsApp",
+      "Real-time title & description character counters with optimal range indicators",
+      "Test local OG image uploads or image URLs instantly",
+      "Copy production-ready HTML <meta> tags or Next.js metadata snippet",
+    ],
+    faqs: [
+      {
+        q: "What is the best Open Graph image size?",
+        a: "1200 × 630 pixels (1.91:1 aspect ratio) in PNG, JPG, or WebP works cleanly across X, LinkedIn, Facebook, Discord, and WhatsApp.",
+      },
+      {
+        q: "Why do character counts matter?",
+        a: "Keeping titles around 50–60 characters and descriptions around 140–160 characters prevents awkward truncation on Google and social feeds.",
+      },
+    ],
+  },
 ];
 
 export const toolMap = new Map(tools.map((tool) => [tool.slug, tool]));
@@ -999,6 +1439,9 @@ export const categoryList: ToolCategory[] = [
   "CSS Generators",
   "Content Tools",
   "Image Tools",
+  "Developer Tools",
+  "PDF Tools",
+  "Utility Tools",
 ];
 
 export const categoryCounts = categoryList.map((category) => ({

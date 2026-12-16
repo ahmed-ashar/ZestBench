@@ -172,7 +172,7 @@ export function SiteHeader() {
                           ZestBench Tool Suite
                         </p>
                         <p className="text-xs text-muted">
-                          Local-first browser tools for CSS, mockups, images &amp; more
+                          Local-first browser tools for CSS, dev, PDFs, images &amp; utilities
                         </p>
                       </div>
                     </div>

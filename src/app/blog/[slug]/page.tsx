@@ -6,7 +6,7 @@ import { BlogShare } from "@/components/blog-share";
 import { ToolIcon } from "@/components/tool-icon";
 import { formatDate, getPost, posts, relatedPosts, type BlogBlock } from "@/lib/blog";
 import { siteUrl } from "@/lib/site";
-import { getTool } from "@/lib/tools";
+import { getTool, tools } from "@/lib/tools";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -182,7 +182,7 @@ export default async function BlogPostPage({ params }: Props) {
             <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] opacity-55">All tools</p>
             <p className="display mt-2 text-2xl">Make something now.</p>
             <p className="mt-1 text-[11px] leading-relaxed opacity-65">
-              26 browser tools for CSS, content, and images. Free and private.
+              {tools.length} browser tools for CSS, dev, PDFs, images, and utilities. Free and private.
             </p>
             <Link href="/tools" className="btn mt-4 border-white/25 bg-white/10 text-bg hover:border-white/60 hover:bg-white/15">
               Browse tools <ArrowRight className="h-3.5 w-3.5" />

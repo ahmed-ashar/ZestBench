@@ -117,7 +117,7 @@ function drawSampleApp(
   const stats = [
     ["99.98%", "Uptime", "#16a34a"],
     ["14.2 ms", "Avg render", "#c95f2e"],
-    ["26 tools", "Client-side", "#7c3aed"],
+    ["39 tools", "Client-side", "#ea580c"],
   ];
   stats.forEach(([val, lbl, col], idx) => {
     const cx = mx + idx * (cardW + 12);

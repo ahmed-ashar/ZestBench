@@ -5,14 +5,15 @@ import { BlobTool } from "@/components/tools/blob-tool";
 import { BorderRadiusTool } from "@/components/tools/border-radius-tool";
 import { BoxShadowTool } from "@/components/tools/box-shadow-tool";
 import { ClipPathTool } from "@/components/tools/clip-path-tool";
+import { CodeScreenshotTool } from "@/components/tools/code-screenshot-tool";
+import { ColorContrastPaletteTool } from "@/components/tools/color-contrast-palette-tool";
+import { DiffCheckerTool } from "@/components/tools/diff-checker-tool";
 import { DummyTextTool } from "@/components/tools/dummy-text-tool";
 import { FakeTwitterPostTool } from "@/components/tools/fake-twitter-post-tool";
 import { FakeWhatsAppChatTool } from "@/components/tools/fake-whatsapp-chat-tool";
 import { FaviconTool } from "@/components/tools/favicon-tool";
 import { GlassmorphismTool } from "@/components/tools/glassmorphism-tool";
 import { GradientTool } from "@/components/tools/gradient-tool";
-import { MeshGradientTool } from "@/components/tools/mesh-gradient-tool";
-import { ScreenshotBeautifierTool } from "@/components/tools/screenshot-beautifier-tool";
 import { ImageCensorTool } from "@/components/tools/image-censor-tool";
 import { ImageColorExtractorTool } from "@/components/tools/image-color-extractor-tool";
 import { ImageColorPickerTool } from "@/components/tools/image-color-picker-tool";
@@ -22,11 +23,23 @@ import { ImageFiltersTool } from "@/components/tools/image-filters-tool";
 import { ImageFormatConverterTool } from "@/components/tools/image-format-converter-tool";
 import { ImageResizerTool } from "@/components/tools/image-resizer-tool";
 import { ImageRotatorTool } from "@/components/tools/image-rotator-tool";
+import { ImagesToPdfTool } from "@/components/tools/images-to-pdf-tool";
 import { ImageWhitespaceRemoverTool } from "@/components/tools/image-whitespace-remover-tool";
+import { JsonFormatterTool } from "@/components/tools/json-formatter-tool";
+import { JwtDecoderTool } from "@/components/tools/jwt-decoder-tool";
+import { MeshGradientTool } from "@/components/tools/mesh-gradient-tool";
 import { NeumorphismTool } from "@/components/tools/neumorphism-tool";
+import { OgMetaPreviewerTool } from "@/components/tools/og-meta-previewer-tool";
+import { PasswordUuidTool } from "@/components/tools/password-uuid-tool";
+import { PdfMergerSplitterTool } from "@/components/tools/pdf-merger-splitter-tool";
+import { PdfToImagesTool } from "@/components/tools/pdf-to-images-tool";
 import { PlaceholderImageTool } from "@/components/tools/placeholder-image-tool";
+import { QrCodeTool } from "@/components/tools/qr-code-tool";
+import { RegexTesterTool } from "@/components/tools/regex-tester-tool";
+import { ScreenshotBeautifierTool } from "@/components/tools/screenshot-beautifier-tool";
 import { SocialPostTool } from "@/components/tools/social-post-tool";
 import { TextEffectsTool } from "@/components/tools/text-effects-tool";
+import { WordCounterTool } from "@/components/tools/word-counter-tool";
 
 const registry: Record<string, ComponentType> = {
   "gradient-generator": GradientTool,
@@ -55,6 +68,19 @@ const registry: Record<string, ComponentType> = {
   "image-color-picker": ImageColorPickerTool,
   "image-censor": ImageCensorTool,
   "image-whitespace-remover": ImageWhitespaceRemoverTool,
+  "json-formatter": JsonFormatterTool,
+  "code-screenshot-generator": CodeScreenshotTool,
+  "jwt-decoder": JwtDecoderTool,
+  "diff-checker": DiffCheckerTool,
+  "regex-tester": RegexTesterTool,
+  "images-to-pdf": ImagesToPdfTool,
+  "pdf-merger-splitter": PdfMergerSplitterTool,
+  "pdf-to-images": PdfToImagesTool,
+  "qr-code-generator": QrCodeTool,
+  "color-contrast-palette": ColorContrastPaletteTool,
+  "word-counter-case-converter": WordCounterTool,
+  "password-uuid-generator": PasswordUuidTool,
+  "og-meta-previewer": OgMetaPreviewerTool,
 };
 
 export function ToolBySlug({ slug }: { slug: string }) {

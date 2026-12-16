@@ -141,15 +141,15 @@ export default function HomePage() {
             </div>
 
             <h1 className="mt-5 font-heading text-[clamp(2.25rem,5vw,3.75rem)] font-bold leading-[1.06] tracking-[-0.04em] text-ink">
-              Craft CSS, mockups &amp; images{" "}
+              CSS, dev, PDF &amp; image tools{" "}
               <span className="bg-gradient-to-r from-[#c2410c] via-[#ea580c] to-[#f59e0b] bg-clip-text text-transparent dark:from-[#fed7aa] dark:via-[#fb923c] dark:to-[#fbbf24]">
                 right inside your browser.
               </span>
             </h1>
 
             <p className="mt-5 max-w-2xl text-[15.5px] leading-relaxed text-muted sm:text-[17px]">
-              A focused suite of {tools.length} browser-native utilities for frontend engineers and
-              product designers. Generate gradients, wrap screenshots, create mockups, and optimize
+              A focused workbench of {tools.length} browser-native utilities for developers,
+              designers, and makers. Generate CSS, format JSON, merge PDFs, build QR codes, and edit
               images with zero uploads and zero accounts.
             </p>
 
@@ -536,7 +536,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Section 4: Discipline Index (3 Family Cards) */}
+      {/* Section 4: Discipline Index (6 Category Cards) */}
       <section className="bg-bg py-14 sm:py-16" aria-labelledby="disciplines-heading">
         <div className="container-fb">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -546,7 +546,7 @@ export default function HomePage() {
                 id="disciplines-heading"
                 className="mt-1.5 font-heading text-2xl font-bold tracking-tight text-ink sm:text-3xl"
               >
-                Organized into three focused families
+                Organized across six focused categories
               </h2>
             </div>
             <Link
@@ -557,7 +557,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="mt-7 grid gap-4 md:grid-cols-3">
+          <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {categoryList.map((cat) => {
               const info = categoryInfo[cat];
               const list = tools.filter((t) => t.category === cat);

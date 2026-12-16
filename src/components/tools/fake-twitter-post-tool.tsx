@@ -117,7 +117,7 @@ export function FakeTwitterPostTool() {
   const [avatarColor, setAvatarColor] = useState("#0d9488");
 
   const [postText, setPostText] = useState(
-    "Just shipped 26 local-first browser tools on @zestbench 🚀\n\nNo accounts, no server uploads — craft mesh gradients, beautify screenshots, and edit images straight in your browser.\n\n#webdev #designsystems #frontend",
+    "Just shipped 39 local-first browser tools on @zestbench 🚀\n\nNo accounts, no server uploads — craft CSS, format JSON, merge PDFs, and edit images straight in your browser.\n\n#webdev #designsystems #frontend",
   );
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
 
