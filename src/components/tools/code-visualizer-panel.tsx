@@ -11,12 +11,262 @@ import {
   Play,
   SkipBack,
   SkipForward,
+  Sparkles,
   Terminal,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { TraceValue, VisualizeResponse } from "@/lib/visualizer-types";
+import type { TraceStep, TraceValue, VisualizeResponse } from "@/lib/visualizer-types";
 import { cn } from "@/lib/utils";
+
+type StepDiff = {
+  label: string;
+  tone: "created" | "updated" | "stdout";
+};
+
+function formatCompactVal(val: unknown): string {
+  if (val === null) return "null";
+  if (val === undefined) return "undefined";
+  if (typeof val === "string") {
+    const clean = val.length > 26 ? `${val.slice(0, 26)}…` : val;
+    return `"${clean}"`;
+  }
+  if (Array.isArray(val)) {
+    const preview = val
+      .slice(0, 5)
+      .map((x) => (typeof x === "object" ? JSON.stringify(x) : String(x)))
+      .join(", ");
+    return `[${preview}${val.length > 5 ? ", …" : ""}]`;
+  }
+  if (typeof val === "object") {
+    const str = JSON.stringify(val);
+    return str.length > 34 ? `${str.slice(0, 34)}…` : str;
+  }
+  return String(val);
+}
+
+function explainStep(
+  current: TraceStep,
+  previous: TraceStep | null,
+  next: TraceStep | null,
+  lines: string[],
+): { headline: string; detail: string; diffs: StepDiff[] } {
+  const rawLine = (lines[current.line - 1] ?? "").trim();
+  const topFrame = current.stack[current.stack.length - 1];
+  const prevTopFrame = previous?.stack[previous.stack.length - 1];
+
+  // Collect real variable diffs on top frame (or across frames)
+  const diffs: StepDiff[] = [];
+  if (topFrame) {
+    const prevSameFunc =
+      previous?.stack.find((f) => f.func === topFrame.func) ??
+      (previous && previous.stack.length === current.stack.length ? prevTopFrame : undefined);
+
+    for (const [k, info] of Object.entries(topFrame.locals)) {
+      const prevInfo = prevSameFunc?.locals[k];
+      const curStr = JSON.stringify(info.val);
+      const prevStr = prevInfo ? JSON.stringify(prevInfo.val) : undefined;
+      if (!prevInfo && previous) {
+        diffs.push({ label: `${k} = ${formatCompactVal(info.val)}`, tone: "created" });
+      } else if (prevInfo && prevStr !== curStr) {
+        diffs.push({
+          label: `${k}: ${formatCompactVal(prevInfo.val)} → ${formatCompactVal(info.val)}`,
+          tone: "updated",
+        });
+      }
+    }
+  }
+
+  // Newly printed stdout on this step
+  const prevOut = previous?.stdout ?? "";
+  const addedOut =
+    current.stdout.length > prevOut.length && current.stdout.startsWith(prevOut)
+      ? current.stdout.slice(prevOut.length).trim()
+      : !previous && current.stdout.trim()
+        ? current.stdout.trim()
+        : "";
+  if (addedOut) {
+    const shortOut = addedOut.length > 48 ? `${addedOut.slice(0, 48)}…` : addedOut;
+    diffs.push({ label: `printed "${shortOut}"`, tone: "stdout" });
+  }
+
+  // 1. Exception event
+  if (current.event === "exception" || current.error) {
+    return {
+      headline: `Runtime error occurred on line ${current.line}`,
+      detail: current.error || "An exception interrupted normal execution here.",
+      diffs,
+    };
+  }
+
+  // 2. Function call event
+  if (current.event === "call") {
+    const argList = topFrame
+      ? Object.entries(topFrame.locals)
+          .map(([k, v]) => `${k} = ${formatCompactVal(v.val)}`)
+          .join(", ")
+      : "";
+    return {
+      headline: `Entered function ${current.func}()`,
+      detail: argList
+        ? `A new stack frame for ${current.func}() was created with ${argList}.`
+        : `A new stack frame for ${current.func}() was pushed onto the call stack.`,
+      diffs,
+    };
+  }
+
+  // 3. Return event
+  if (current.event === "return") {
+    const caller =
+      current.stack.length > 1 ? current.stack[current.stack.length - 2].func : null;
+    const retText =
+      current.ret !== undefined && current.ret !== null
+        ? formatCompactVal(current.ret)
+        : "None / void";
+    return {
+      headline:
+        current.func === "<module>" || current.func === "<main>"
+          ? "Finished running the program"
+          : `Returning ${retText} from ${current.func}()`,
+      detail: caller
+        ? `Exiting ${current.func}() and handing control back to ${caller}().`
+        : "Top-level execution completed cleanly.",
+      diffs,
+    };
+  }
+
+  // 4. Line execution — explain based on real code statement + state change
+  if (/^(?:def|async\s+def|function|async\s+function)\s+([a-zA-Z_$][\w$]*)/.test(rawLine)) {
+    const fnName = rawLine.match(/(?:def|function)\s+([a-zA-Z_$][\w$]*)/)?.[1] ?? "function";
+    return {
+      headline: `Defined function ${fnName}()`,
+      detail: `Registers ${fnName}() in memory so it can be invoked later (the body isn't executed yet).`,
+      diffs,
+    };
+  }
+
+  if (/^(?:import|from|#include|using|require)\b/.test(rawLine)) {
+    return {
+      headline: `Loading module / header`,
+      detail: `Makes external library features from "${rawLine}" available to your program.`,
+      diffs,
+    };
+  }
+
+  if (/^(?:for|while)\b/.test(rawLine)) {
+    const loopKind = rawLine.startsWith("for") ? "for-loop" : "while-loop";
+    const condMatch = rawLine.match(/^(?:for|while)\s*\(?([^:{]+?)\)?\s*[:{]?$/);
+    const expr = condMatch?.[1]?.trim() ?? rawLine;
+    const enteringNext =
+      next && next.line > current.line && next.line <= current.line + 2
+        ? "Condition is true — entering the next loop iteration."
+        : next && next.line > current.line + 2
+          ? "Loop condition finished — jumping past the loop body."
+          : "Evaluating the loop condition to decide whether to continue iterating.";
+    return {
+      headline: `Checking ${loopKind}: ${expr}`,
+      detail: enteringNext,
+      diffs,
+    };
+  }
+
+  if (/^(?:if|elif|else\s+if)\b/.test(rawLine)) {
+    const cond = rawLine.replace(/^(?:if|elif|else\s+if)\s*\(?/, "").replace(/\)?\s*[:{]?\s*$/, "");
+    return {
+      headline: `Evaluating condition: ${cond}`,
+      detail:
+        next && next.line === current.line + 1
+          ? "Condition evaluated to true — executing the matching branch."
+          : "Checking whether this branch should execute.",
+      diffs,
+    };
+  }
+
+  if (/^return\b/.test(rawLine)) {
+    const expr = rawLine.replace(/^return\s*/, "").replace(/;$/, "").trim();
+    return {
+      headline: expr ? `Preparing to return ${expr}` : `Returning from ${current.func}()`,
+      detail: `Evaluates the return expression and exits ${current.func}().`,
+      diffs,
+    };
+  }
+
+  if (/\b(?:print|console\.log|printf|puts|System\.out\.print|std::cout|cout)\b/.test(rawLine)) {
+    return {
+      headline: addedOut ? `Printed output to console` : `Executing output statement`,
+      detail: addedOut
+        ? `Wrote "${addedOut.slice(0, 80)}" to standard output.`
+        : `Evaluating "${rawLine}" and sending the result to the output console.`,
+      diffs,
+    };
+  }
+
+  if (/\b(?:input|scanf|fgets|readLine|Scanner|std::cin|gets)\b/.test(rawLine)) {
+    return {
+      headline: `Reading from Standard Input (stdin)`,
+      detail:
+        diffs.length > 0
+          ? `Read input value and stored it in memory.`
+          : `Consumes the next line/token from the stdin box.`,
+      diffs,
+    };
+  }
+
+  if (/\.(?:append|push|add|insert|extend|pop|remove|sort)\s*\(/.test(rawLine)) {
+    return {
+      headline: `Updating collection in place`,
+      detail:
+        diffs.length > 0
+          ? `Modified the list/array on line ${current.line} (${diffs[0].label}).`
+          : `Executing "${rawLine}" to mutate the data structure.`,
+      diffs,
+    };
+  }
+
+  if (/[\+\-\*\/]=|\+\+|--/.test(rawLine)) {
+    return {
+      headline:
+        diffs.length > 0 ? `Updated variable (${diffs[0].label})` : `Updating variable value`,
+      detail: `Computes the right-hand side of "${rawLine}" and updates the stored value.`,
+      diffs,
+    };
+  }
+
+  if (/=/.test(rawLine) && !/==|!=|<=|>=/.test(rawLine)) {
+    const target = rawLine.split("=")[0].trim();
+    const callsNext = next?.event === "call";
+    return {
+      headline: callsNext
+        ? `Calling ${next.func}() to compute ${target}`
+        : diffs.length > 0
+          ? `Assigned ${diffs[0].label}`
+          : `Evaluating assignment for ${target}`,
+      detail: callsNext
+        ? `Pausing line ${current.line} while ${next.func}() runs to produce the value for ${target}.`
+        : `Evaluates "${rawLine}" and stores the result in memory.`,
+      diffs,
+    };
+  }
+
+  if (next?.event === "call") {
+    return {
+      headline: `Calling function ${next.func}()`,
+      detail: `Jumping from line ${current.line} into ${next.func}() with a new stack frame.`,
+      diffs,
+    };
+  }
+
+  return {
+    headline: rawLine ? `Executing line ${current.line}` : `Stepping through ${current.func}()`,
+    detail:
+      diffs.length > 0
+        ? `State updated: ${diffs.map((d) => d.label).join(" · ")}.`
+        : rawLine
+          ? `Running: ${rawLine}`
+          : "Advancing to the next instruction.",
+    diffs,
+  };
+}
 
 function ValueRenderer({ info }: { info: TraceValue }) {
   const { val, type } = info;
@@ -99,7 +349,13 @@ export function CodeVisualizerPanel({
   const total = steps.length;
   const current = steps[Math.min(stepIdx, Math.max(0, total - 1))];
   const previous = stepIdx > 0 ? steps[stepIdx - 1] : null;
+  const nextStep = stepIdx < total - 1 ? steps[stepIdx + 1] : null;
   const lines = useMemo(() => code.split("\n"), [code]);
+
+  const explanation = useMemo(() => {
+    if (!current) return null;
+    return explainStep(current, previous, nextStep, lines);
+  }, [current, previous, nextStep, lines]);
 
   useEffect(() => {
     setStepIdx(0);
@@ -283,6 +539,68 @@ export function CodeVisualizerPanel({
           </button>
         </div>
       </div>
+
+      {/* Live Plain-English Step Explanation Banner */}
+      {explanation ? (
+        <div
+          className={cn(
+            "flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3",
+            current.event === "exception"
+              ? "bg-red-500/10"
+              : "bg-brand-50/70 dark:bg-brand-500/10",
+          )}
+        >
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <span
+              className={cn(
+                "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border",
+                current.event === "exception"
+                  ? "border-red-500/30 bg-red-500/15 text-red-600 dark:text-red-300"
+                  : "border-brand-500/30 bg-brand-500/15 text-brand-700 dark:text-brand-300",
+              )}
+            >
+              {current.event === "exception" ? (
+                <AlertTriangle className="h-3.5 w-3.5" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700 dark:text-brand-300">
+                  What&apos;s happening · Line {current.line}
+                </span>
+              </div>
+              <p className="mt-0.5 font-heading text-[13.5px] font-bold leading-snug text-ink">
+                {explanation.headline}
+              </p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
+                {explanation.detail}
+              </p>
+            </div>
+          </div>
+
+          {explanation.diffs.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 self-center">
+              {explanation.diffs.slice(0, 4).map((diff, i) => (
+                <span
+                  key={i}
+                  className={cn(
+                    "inline-flex items-center rounded-lg border px-2 py-1 font-mono text-[11px] font-bold",
+                    diff.tone === "stdout"
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : diff.tone === "created"
+                        ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                        : "border-brand-500/35 bg-panel text-brand-700 dark:text-brand-200",
+                  )}
+                >
+                  {diff.label}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Main Split: Synchronized Line Viewer + Stack/Variables/Stdout */}
       <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
