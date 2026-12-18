@@ -249,153 +249,449 @@ puts "${TRACE_PREFIX}" + JSON.generate({ steps: steps, truncated: steps.length >
 /*  C / C++ / Java Source-Instrumented Execution Tracer                       */
 /* -------------------------------------------------------------------------- */
 
+type InstrumentedVar = { name: string; type: string; depth: number; ready?: boolean };
+
+const CPP_TRACE_HELPER_BODY = `namespace __zb {
+inline std::ostringstream& out() { static std::ostringstream s; return s; }
+inline std::streambuf*& oldbuf() { static std::streambuf* b = nullptr; return b; }
+inline void begin() { if (!oldbuf()) { oldbuf() = std::cout.rdbuf(out().rdbuf()); } }
+inline void end() { if (oldbuf()) { std::cout.rdbuf(oldbuf()); oldbuf() = nullptr; } }
+inline std::string enc(const std::string& s) {
+    static const char* h = "0123456789ABCDEF";
+    std::string o;
+    for (unsigned char c : s) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '.' || c == ',' || c == '!' || c == '?') {
+            o += (char)c;
+        } else {
+            o += '%';
+            o += h[c >> 4];
+            o += h[c & 15];
+        }
+    }
+    return o;
+}
+inline std::string snap() {
+    std::string s = out().str();
+    if (s.size() > 1800) { s = s.substr(0, 1800); }
+    return enc(s);
+}
+template <typename T>
+inline std::string vecstr(const std::vector<T>& v) {
+    std::ostringstream o;
+    o << "[";
+    for (size_t i = 0; i < v.size(); ++i) {
+        if (i) o << ", ";
+        o << v[i];
+    }
+    o << "]";
+    return enc(o.str());
+}
+}
+struct __zb_scope__ {
+    __zb_scope__() { __zb::begin(); }
+    ~__zb_scope__() { __zb::end(); }
+};
+static __zb_scope__ __zb_scope_instance__;`;
+
+const CONTROL_START_RE = /^(if|else|for|while|switch|catch|do|try|case|default)\b/;
+const SKIP_START_RE = /^(return|break|continue|goto|throw|using|typedef|case|default|public|private|protected)\b/;
+const BAD_FUNC_NAME = new Set([
+  "if", "else", "for", "while", "switch", "catch", "do", "try", "return", "new", "delete",
+  "sizeof", "throw", "using", "typedef", "struct", "class", "enum", "namespace", "synchronized",
+]);
+const BAD_PREFIX_FIRST = new Set([
+  "if", "else", "for", "while", "switch", "catch", "do", "try", "return", "new", "delete",
+  "sizeof", "throw", "struct", "class", "enum", "namespace", "synchronized",
+]);
+
+function stripCodeLine(raw: string, state: { inBlock: boolean }): string {
+  let out = "";
+  let i = 0;
+  while (i < raw.length) {
+    if (state.inBlock) {
+      const end = raw.indexOf("*/", i);
+      if (end === -1) return out;
+      state.inBlock = false;
+      i = end + 2;
+      continue;
+    }
+    const ch = raw[i];
+    if (ch === '"' || ch === "'") {
+      out += ch;
+      i++;
+      while (i < raw.length) {
+        if (raw[i] === "\\") {
+          i += 2;
+          continue;
+        }
+        if (raw[i] === ch) {
+          out += ch;
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (ch === "/" && raw[i + 1] === "/") break;
+    if (ch === "/" && raw[i + 1] === "*") {
+      state.inBlock = true;
+      i += 2;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function isValidFuncPrefix(prefix: string, name: string): boolean {
+  const trimmedPrefix = prefix.trim();
+  if (!trimmedPrefix) return false;
+  if (BAD_FUNC_NAME.has(name)) return false;
+  const firstWord = trimmedPrefix.split(/\s+/)[0] ?? "";
+  if (BAD_PREFIX_FIRST.has(firstWord)) return false;
+  if (/[=+\-%/?\[\]!.|]|<<|>>|->|"/.test(prefix)) return false;
+  return /[A-Za-z_]/.test(prefix);
+}
+
+function dedupeVars(vars: InstrumentedVar[]): InstrumentedVar[] {
+  const map = new Map<string, InstrumentedVar>();
+  for (const v of vars) map.set(v.name, v);
+  return [...map.values()];
+}
+
+function parseDeclarations(
+  stmt: string,
+): Array<{ name: string; type: string; hasInit: boolean }> {
+  let s = stmt.trim();
+  if (s.endsWith(";")) s = s.slice(0, -1).trim();
+  if (!s) return [];
+  const qualRe =
+    /^(?:(?:const|static|volatile|constexpr|mutable|inline|extern|register|final)\s+)+/;
+  let prev = "";
+  while (s !== prev) {
+    prev = s;
+    s = s.replace(qualRe, "");
+  }
+  if (SKIP_START_RE.test(s) || /^(else|if|for|while|switch)\b/.test(s)) return [];
+  let baseType = "";
+  let rest = "";
+  const vecMatch = s.match(/^(?:std::)?vector\s*<\s*([A-Za-z_]\w*)\s*>\s+(.+)$/);
+  if (vecMatch) {
+    baseType = `std::vector<${vecMatch[1]}>`;
+    rest = vecMatch[2];
+  } else {
+    const typeMatch = s.match(
+      /^((?:unsigned\s+(?:long\s+long|long|short|int|char)|signed\s+(?:long\s+long|long|short|int|char)|long\s+long(?:\s+int)?|long\s+int|long|short\s+int|short|int|double|float|char|bool|size_t|string|std::string|String|boolean|byte))\s+(.+)$/,
+    );
+    if (!typeMatch) return [];
+    baseType = typeMatch[1].replace(/\s+/g, " ");
+    rest = typeMatch[2];
+  }
+  if (!rest) return [];
+
+  const parts: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of rest) {
+    if (ch === "(" || ch === "<" || ch === "{") depth++;
+    else if (ch === ")" || ch === ">" || ch === "}") depth = Math.max(0, depth - 1);
+    if (ch === "," && depth === 0) {
+      parts.push(cur);
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  parts.push(cur);
+
+  const vars: Array<{ name: string; type: string; hasInit: boolean }> = [];
+  for (const part of parts) {
+    const decl = part.trim();
+    const eq = decl.indexOf("=");
+    const namePart = (eq === -1 ? decl : decl.slice(0, eq)).trim();
+    const m = namePart.match(/^([A-Za-z_]\w*)$/);
+    if (!m) continue;
+    vars.push({ name: m[1], type: baseType, hasInit: eq !== -1 });
+  }
+  return vars;
+}
+
+function looksAssigned(stmt: string, name: string): boolean {
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const r1 = new RegExp(`\\b${esc}\\s*(?:=(?!=)|\\+=|-=|\\*=|/=|%=|\\+\\+|--)`);
+  const r2 = new RegExp(`(?:\\+\\+|--)\\s*${esc}\\b`);
+  const r3 = new RegExp(`&\\s*${esc}\\b`);
+  const r4 = new RegExp(`(?:>>|getline|gets|fgets|scanf|readLine)[^;]*\\b${esc}\\b`);
+  return r1.test(stmt) || r2.test(stmt) || r3.test(stmt) || r4.test(stmt);
+}
+
+function buildProbe(lineNo: number, funcName: string, vars: InstrumentedVar[], lang: "c" | "cpp" | "java"): string {
+  const active = dedupeVars(vars)
+    .filter((v) => v.ready !== false)
+    .slice(-8);
+
+  if (lang === "c") {
+    const fmtParts: string[] = [];
+    const argParts: string[] = [];
+    for (const v of active) {
+      if (v.type === "int" || v.type === "short" || v.type === "short int" || v.type === "bool") {
+        fmtParts.push(`${v.name}:${v.type}=%d`);
+        argParts.push(v.name);
+      } else if (v.type === "long" || v.type === "long int") {
+        fmtParts.push(`${v.name}:${v.type}=%ld`);
+        argParts.push(v.name);
+      } else if (v.type === "long long" || v.type === "long long int") {
+        fmtParts.push(`${v.name}:${v.type}=%lld`);
+        argParts.push(v.name);
+      } else if (v.type === "size_t") {
+        fmtParts.push(`${v.name}:${v.type}=%zu`);
+        argParts.push(v.name);
+      } else if (v.type.startsWith("unsigned")) {
+        fmtParts.push(`${v.name}:${v.type}=%u`);
+        argParts.push(`(unsigned)${v.name}`);
+      } else if (v.type === "double" || v.type === "float") {
+        fmtParts.push(`${v.name}:${v.type}=%.4g`);
+        argParts.push(`(double)${v.name}`);
+      } else if (v.type === "char") {
+        fmtParts.push(`${v.name}:${v.type}=%c`);
+        argParts.push(v.name);
+      }
+    }
+    if (fmtParts.length === 0) {
+      return `fprintf(stderr, "${STEP_MARKER}%d|%s|\\n", ${lineNo}, "${funcName}");`;
+    }
+    return `fprintf(stderr, "${STEP_MARKER}%d|%s|${fmtParts.join(";")}\\n", ${lineNo}, "${funcName}", ${argParts.join(", ")});`;
+  }
+
+  if (lang === "cpp") {
+    const segments = active
+      .map((v) => {
+        if (v.type.startsWith("std::vector<")) {
+          return `"${v.name}:${v.type}=" << __zb::vecstr(${v.name}) << ";"`;
+        }
+        if (v.type === "std::string" || v.type === "string") {
+          return `"${v.name}:${v.type}=" << __zb::enc(${v.name}) << ";"`;
+        }
+        if (v.type === "char") {
+          return `"${v.name}:${v.type}=" << __zb::enc(std::string(1, ${v.name})) << ";"`;
+        }
+        return `"${v.name}:${v.type}=" << (${v.name}) << ";"`;
+      })
+      .join(` << `);
+    return `std::cerr << "${STEP_MARKER}" << ${lineNo} << "|${funcName}|" << __zb::snap() << "|" << ${segments || '""'} << "\\n";`;
+  }
+
+  // java
+  if (active.length === 0) {
+    return `System.err.println("${STEP_MARKER}" + ${lineNo} + "|${funcName}|");`;
+  }
+  const parts = active.map((v) => `"${v.name}:${v.type}=" + (${v.name})`).join(` + ";" + `);
+  return `System.err.println("${STEP_MARKER}" + ${lineNo} + "|${funcName}|" + ${parts});`;
+}
+
 function instrumentCStyle(
   code: string,
   lang: "c" | "cpp" | "java",
 ): { instrumented: string; hasSteps: boolean } {
   const lines = code.split("\n");
   const out: string[] = [];
-  let inMainOrFunc = false;
-  let braceDepth = 0;
-  let injected = 0;
-  const scopedVars: Array<{ name: string; type: string; depth: number }> = [];
-  let currentFunc = "main";
 
-  const emitPrint = (lineNo: number, vars: Array<{ name: string; type: string }>) => {
-    const active = vars.slice(-8);
-    if (lang === "c") {
-      if (active.length === 0) {
-        return `fprintf(stderr, "${STEP_MARKER}%d|%s|\\n", ${lineNo}, "${currentFunc}");`;
-      }
-      const fmtParts: string[] = [];
-      const argParts: string[] = [];
-      for (const v of active) {
-        if (v.type === "int" || v.type === "short") {
-          fmtParts.push(`${v.name}:int=%d`);
-          argParts.push(v.name);
-        } else if (v.type === "long") {
-          fmtParts.push(`${v.name}:long=%ld`);
-          argParts.push(v.name);
-        } else if (v.type === "double" || v.type === "float") {
-          fmtParts.push(`${v.name}:${v.type}=%.4g`);
-          argParts.push(`(double)${v.name}`);
-        } else if (v.type === "char") {
-          fmtParts.push(`${v.name}:char=%c`);
-          argParts.push(v.name);
-        }
-      }
-      if (fmtParts.length === 0) {
-        return `fprintf(stderr, "${STEP_MARKER}%d|%s|\\n", ${lineNo}, "${currentFunc}");`;
-      }
-      return `fprintf(stderr, "${STEP_MARKER}%d|%s|${fmtParts.join(";")}\\n", ${lineNo}, "${currentFunc}", ${argParts.join(", ")});`;
-    }
-
-    if (lang === "cpp") {
-      if (active.length === 0) {
-        return `std::cerr << "${STEP_MARKER}" << ${lineNo} << "|${currentFunc}|\\n";`;
-      }
-      const parts = active
-        .map((v) => `"${v.name}:${v.type}=" << (${v.name})`)
-        .join(` << ";" << `);
-      return `std::cerr << "${STEP_MARKER}" << ${lineNo} << "|${currentFunc}|" << ${parts} << "\\n";`;
-    }
-
-    // java
-    if (active.length === 0) {
-      return `System.err.println("${STEP_MARKER}" + ${lineNo} + "|${currentFunc}|");`;
-    }
-    const parts = active
-      .map((v) => `"${v.name}:${v.type}=" + (${v.name})`)
-      .join(` + ";" + `);
-    return `System.err.println("${STEP_MARKER}" + ${lineNo} + "|${currentFunc}|" + ${parts});`;
-  };
-
-  if (lang === "c" && !code.includes("<stdio.h>")) {
-    out.push("#include <stdio.h>");
-  }
-  if (lang === "cpp" && !code.includes("<iostream>")) {
+  if (lang === "c" && !code.includes("stdio.h")) out.push("#include <stdio.h>");
+  if (lang === "cpp") {
     out.push("#include <iostream>");
+    out.push("#include <sstream>");
+    out.push("#include <string>");
+    out.push("#include <vector>");
+    out.push(CPP_TRACE_HELPER_BODY);
   }
+
+  const commentState = { inBlock: false };
+  let braceDepth = 0;
+  let pendingFunc: { name: string } | null = null;
+  let injected = 0;
+  const funcStack: Array<{ name: string; baseDepth: number; vars: InstrumentedVar[] }> = [];
+  let skipNextStatement = false;
+
+  const sameLineHeaderRe =
+    /^([A-Za-z_~][\w:<>,*&\s]*?)\b([A-Za-z_~]\w*)\s*\(([^;{}]*)\)\s*(?:const\b\s*)?(?:noexcept\b\s*)?(?:override\b\s*)?\{\s*$/;
+  const noBraceHeaderRe =
+    /^([A-Za-z_~][\w:<>,*&\s]*?)\b([A-Za-z_~]\w*)\s*\(([^;{}]*)\)\s*(?:const\b\s*)?(?:noexcept\b\s*)?(?:override\b\s*)?$/;
 
   for (let i = 0; i < lines.length; i++) {
-    const lineNo = i + 1;
     const raw = lines[i];
-    const trimmed = raw.trim();
+    const lineNo = i + 1;
+    const stripped = stripCodeLine(raw, commentState);
+    const trimmed = stripped.trim();
 
-    // Detect function header
-    const fnMatch = trimmed.match(
-      /(?:int|void|double|float|long|char|bool|boolean|String|std::string)\s+([a-zA-Z_]\w*)\s*\([^;]*\)\s*\{/,
-    );
-    if (fnMatch && !["if", "for", "while", "switch", "catch"].includes(fnMatch[1])) {
-      currentFunc = fnMatch[1];
-      inMainOrFunc = true;
+    let headerFound = false;
+    if (!pendingFunc && trimmed) {
+      const same = trimmed.match(sameLineHeaderRe);
+      if (same && isValidFuncPrefix(same[1], same[2])) {
+        pendingFunc = { name: same[2] };
+        headerFound = true;
+      } else {
+        const noBrace = trimmed.match(noBraceHeaderRe);
+        if (noBrace && isValidFuncPrefix(noBrace[1], noBrace[2])) {
+          let j = i + 1;
+          while (j < lines.length) {
+            const t = lines[j].trim();
+            if (!t || t.startsWith("//") || t.startsWith("*") || t.startsWith("/*")) {
+              j++;
+              continue;
+            }
+            break;
+          }
+          if (j < lines.length && lines[j].trim().startsWith("{")) {
+            pendingFunc = { name: noBrace[2] };
+            headerFound = true;
+          }
+        }
+      }
     }
 
-    const opens = (trimmed.match(/\{/g) ?? []).length;
-    const closes = (trimmed.match(/\}/g) ?? []).length;
-    braceDepth += opens - closes;
+    const opens = (stripped.match(/\{/g) ?? []).length;
+    const closes = (stripped.match(/\}/g) ?? []).length;
 
-    // Pop variables leaving scope
-    while (scopedVars.length > 0 && scopedVars[scopedVars.length - 1].depth > braceDepth) {
-      scopedVars.pop();
+    if (pendingFunc && opens > 0) {
+      funcStack.push({ name: pendingFunc.name, baseDepth: braceDepth, vars: [] });
+      pendingFunc = null;
     }
-    if (braceDepth <= (lang === "java" ? 1 : 0)) {
-      inMainOrFunc = false;
-      scopedVars.length = 0;
+
+    const newDepth = braceDepth + opens - closes;
+
+    while (funcStack.length > 0) {
+      const top = funcStack[funcStack.length - 1];
+      while (top.vars.length > 0 && top.vars[top.vars.length - 1].depth > newDepth) {
+        top.vars.pop();
+      }
+      if (newDepth <= top.baseDepth) funcStack.pop();
+      else break;
     }
 
     out.push(raw);
+    braceDepth = newDepth;
 
-    if (!inMainOrFunc || braceDepth < (lang === "java" ? 2 : 1)) continue;
+    if (pendingFunc && !headerFound && trimmed && !trimmed.startsWith("{")) {
+      pendingFunc = null;
+    }
+
+    const active = funcStack.length > 0 ? funcStack[funcStack.length - 1] : null;
+    const insideFunc = !!active && newDepth > active.baseDepth;
+    if (!insideFunc || !active || !trimmed) continue;
+
+    // Track for-loop index declarations: for (int i = 0; ...)
+    if (/^for\s*\(/.test(trimmed)) {
+      const forDecl = trimmed.match(
+        /^for\s*\(\s*(?:(?:const|unsigned|signed)\s+)*(long\s+long|long|int|short|double|float|char|bool|size_t|String|boolean|byte)\s+([A-Za-z_]\w*)\b/,
+      );
+      if (forDecl) {
+        active.vars.push({
+          name: forDecl[2],
+          type: forDecl[1],
+          depth: newDepth + (opens === 0 ? 1 : 0),
+        });
+      }
+    }
+
+    const isControlHeader = CONTROL_START_RE.test(trimmed);
+    const endsWithSemicolon = trimmed.endsWith(";");
+
+    // Handle single-statement control bodies without braces so we never break if/else pairing
+    let skipThisLine = false;
+    if (skipNextStatement && !trimmed.startsWith("{")) {
+      skipThisLine = true;
+      if (endsWithSemicolon) skipNextStatement = false;
+      if (isControlHeader && /\)$/.test(trimmed)) skipNextStatement = true;
+    }
+    if (skipNextStatement && trimmed.startsWith("{")) skipNextStatement = false;
+    if (/^(if|for|while)\b/.test(trimmed) && trimmed.endsWith(")") && !endsWithSemicolon) {
+      skipNextStatement = true;
+    }
+    if (/^else\b/.test(trimmed) && trimmed.endsWith(")") && !endsWithSemicolon) {
+      skipNextStatement = true;
+    }
+    if (/^(else|do)\s*$/.test(trimmed)) {
+      skipNextStatement = true;
+    }
+
+    // Track scalar variable declarations so probes can display them
+    if (endsWithSemicolon && !isControlHeader && !trimmed.startsWith("}") && !SKIP_START_RE.test(trimmed)) {
+      for (const decl of parseDeclarations(trimmed)) {
+        if (decl.type.startsWith("std::vector<")) {
+          const elem = decl.type.slice("std::vector<".length, -1);
+          if (lang !== "cpp" || !["int", "long", "short", "double", "float", "char", "bool", "size_t"].includes(elem)) continue;
+        }
+        if (decl.type === "String" || decl.type === "boolean" || decl.type === "byte") {
+          if (lang !== "java") continue;
+        }
+        if (decl.type === "std::string" || decl.type === "string") {
+          if (lang !== "cpp") continue;
+        }
+        if (lang === "java" && ["size_t", "std::string", "bool"].includes(decl.type)) continue;
+        if (lang === "c" && ["string", "std::string", "String", "boolean", "byte"].includes(decl.type)) continue;
+        const safeByDefault =
+          decl.type === "std::string" ||
+          decl.type === "string" ||
+          decl.type === "String" ||
+          decl.type.startsWith("std::vector<");
+        active.vars.push({
+          name: decl.name,
+          type: decl.type,
+          depth: newDepth,
+          ready: decl.hasInit || safeByDefault,
+        });
+      }
+    }
+
+    // Mark previously-uninitialized variables as readable once they get assigned
+    if (endsWithSemicolon && !isControlHeader) {
+      for (const v of active.vars) {
+        if (v.ready === false && looksAssigned(trimmed, v.name)) v.ready = true;
+      }
+    }
+
     if (
-      !trimmed ||
-      trimmed.startsWith("//") ||
-      trimmed.startsWith("/*") ||
-      trimmed.startsWith("#") ||
-      trimmed.startsWith("return") ||
-      trimmed.startsWith("break") ||
-      trimmed.startsWith("continue") ||
-      trimmed.startsWith("else") ||
-      trimmed === "{" ||
-      trimmed === "}"
+      skipThisLine ||
+      !endsWithSemicolon ||
+      isControlHeader ||
+      trimmed.startsWith("}") ||
+      SKIP_START_RE.test(trimmed) ||
+      trimmed.startsWith("#")
     ) {
       continue;
     }
 
-    // Track scalar variable declarations on this line
-    const declRe =
-      /^(?:(?:const|final|static|unsigned)\s+)*(int|long|double|float|char|bool|boolean|String|std::string)\s+([a-zA-Z_]\w*)\s*=/;
-    const declMatch = trimmed.match(declRe);
-    if (declMatch && !trimmed.includes("[") && !trimmed.includes("*")) {
-      const varType = declMatch[1];
-      const varName = declMatch[2];
-      if (!scopedVars.some((v) => v.name === varName)) {
-        scopedVars.push({ name: varName, type: varType, depth: braceDepth });
-      }
-    }
-
-    // Track simple for-loop index variable: for (int i = 0; ... ) {
-    const forMatch = trimmed.match(/^for\s*\(\s*(int|long)\s+([a-zA-Z_]\w*)\s*=.*\{\s*$/);
-    if (forMatch) {
-      const vName = forMatch[2];
-      if (!scopedVars.some((v) => v.name === vName)) {
-        scopedVars.push({ name: vName, type: forMatch[1], depth: braceDepth });
-      }
-      out.push(emitPrint(lineNo, scopedVars));
-      injected++;
-      continue;
-    }
-
-    if (trimmed.endsWith(";") && !trimmed.startsWith("for") && !trimmed.startsWith("while")) {
-      out.push(emitPrint(lineNo, scopedVars));
-      injected++;
-    }
+    // Do not instrument lines that are not on this function's own header line
+    out.push(buildProbe(lineNo, active.name, active.vars, lang));
+    injected++;
   }
 
   return { instrumented: out.join("\n"), hasSteps: injected > 0 };
 }
 
-function parseCStyleTrace(stderr: string, stdout: string): { steps: TraceStep[]; cleanStderr: string } {
+function percentDecode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s.replace(/%([0-9A-Fa-f]{2})/g, (_, h: string) =>
+      String.fromCharCode(parseInt(h, 16)),
+    );
+  }
+}
+
+const NUMERIC_TRACE_TYPES = new Set([
+  "int", "long", "long int", "long long", "long long int", "short", "short int",
+  "double", "float", "size_t", "unsigned", "unsigned int", "unsigned long",
+  "unsigned long long", "unsigned short", "signed", "signed int", "bool", "boolean", "byte",
+]);
+
+function parseCStyleTrace(
+  stderr: string,
+  finalStdout: string,
+  lang: "c" | "cpp" | "java",
+): { steps: TraceStep[]; cleanStderr: string } {
   const steps: TraceStep[] = [];
   const otherErr: string[] = [];
   const lines = stderr.split("\n");
@@ -407,13 +703,20 @@ function parseCStyleTrace(stderr: string, stdout: string): { steps: TraceStep[];
     }
     if (steps.length >= 220) continue;
     const payload = l.slice(STEP_MARKER.length);
-    const firstSep = payload.indexOf("|");
-    const secondSep = payload.indexOf("|", firstSep + 1);
-    if (firstSep === -1 || secondSep === -1) continue;
+    const parts = payload.split("|");
+    if (parts.length < 3) continue;
 
-    const line = Number(payload.slice(0, firstSep)) || 1;
-    const func = payload.slice(firstSep + 1, secondSep) || "main";
-    const varsStr = payload.slice(secondSep + 1).trim();
+    const line = Number(parts[0]) || 1;
+    const func = parts[1] || "main";
+
+    let capturedOut: string | null = null;
+    let varsStr = "";
+    if (lang === "cpp" && parts.length >= 4) {
+      capturedOut = percentDecode(parts[2]);
+      varsStr = parts.slice(3).join("|").trim();
+    } else {
+      varsStr = parts.slice(2).join("|").trim();
+    }
 
     const locals: Record<string, TraceValue> = {};
     if (varsStr) {
@@ -425,13 +728,19 @@ function parseCStyleTrace(stderr: string, stdout: string): { steps: TraceStep[];
         const colon = left.indexOf(":");
         const name = colon === -1 ? left : left.slice(0, colon);
         const type = colon === -1 ? "val" : left.slice(colon + 1);
-        const num = Number(valRaw);
-        locals[name] = {
-          type,
-          val: (type === "int" || type === "long" || type === "double" || type === "float") && Number.isFinite(num)
-            ? num
-            : valRaw,
-        };
+        if (!name) continue;
+
+        let val: unknown = valRaw;
+        if (
+          lang === "cpp" &&
+          (type === "std::string" || type === "string" || type === "char" || type.startsWith("std::vector<"))
+        ) {
+          val = percentDecode(valRaw);
+        } else if (NUMERIC_TRACE_TYPES.has(type)) {
+          const num = Number(valRaw);
+          val = Number.isFinite(num) ? num : valRaw;
+        }
+        locals[name] = { type, val };
       }
     }
 
@@ -440,8 +749,15 @@ function parseCStyleTrace(stderr: string, stdout: string): { steps: TraceStep[];
       event: "line",
       func,
       stack: [{ func, line, locals }],
-      stdout,
+      stdout: capturedOut !== null ? capturedOut : finalStdout,
     });
+  }
+
+  if (lang === "cpp" && steps.length > 0 && finalStdout) {
+    // Programs that print through C stdio (printf/puts) aren't captured by the cout buffer.
+    if (steps.every((s) => !s.stdout)) {
+      steps[steps.length - 1].stdout = finalStdout;
+    }
   }
 
   return { steps, cleanStderr: otherErr.join("\n") };
@@ -528,7 +844,7 @@ export async function POST(req: Request) {
         } satisfies VisualizeResponse);
       }
 
-      const { steps, cleanStderr } = parseCStyleTrace(exec.stderr, exec.stdout);
+      const { steps, cleanStderr } = parseCStyleTrace(exec.stderr, exec.stdout, lang);
       return NextResponse.json({
         steps:
           steps.length > 0

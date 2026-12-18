@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   Copy,
@@ -57,6 +58,16 @@ function formatArg(arg: unknown): string {
   }
 }
 
+/** Heuristic: does this snippet read from standard input when it runs? */
+function readsFromStdin(source: string): boolean {
+  const cleaned = source
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/\/\/[^\n]*/g, " ");
+  return /\b(cin|scanf|scanf_s|getline|getchar|fgets|gets|readLine|ReadLine|Scanner|readln|read_line)\b|(?:^|[^A-Za-z0-9_])(?:input|prompt)\s*\(/.test(
+    cleaned,
+  );
+}
+
 async function runBrowserJs(code: string): Promise<RunOutput> {
   const logs: string[] = [];
   const errs: string[] = [];
@@ -108,6 +119,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const spec = getCompilerBySlug(slug);
   const toast = useToast();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const stdinRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [code, setCode] = useState(spec?.examples[0]?.code ?? "");
@@ -127,6 +139,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const [hydrated, setHydrated] = useState(false);
 
   const canVisualize = spec ? VISUALIZABLE_SLUGS.has(spec.slug) : false;
+  const needsStdin = useMemo(() => readsFromStdin(code), [code]);
 
   // Load shared link OR localStorage draft on mount / slug change
   useEffect(() => {
@@ -217,6 +230,12 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     setNetworkError(null);
     setTrace(null);
 
+    if (needsStdin && !stdin.trim()) {
+      stdinRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      stdinRef.current?.focus();
+      toast("This program reads input — type your values in the STDIN box");
+    }
+
     try {
       if (spec.supportsBrowserSandbox && jsRuntime === "browser") {
         const res = await runBrowserJs(code);
@@ -243,7 +262,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     } finally {
       setRunning(false);
     }
-  }, [spec, running, visualizing, jsRuntime, code, stdin, pushHistory]);
+  }, [spec, running, visualizing, jsRuntime, code, stdin, pushHistory, needsStdin, toast]);
 
   const handleVisualize = useCallback(async () => {
     if (!spec || !canVisualize || visualizing || running) return;
@@ -353,6 +372,56 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const combinedOutputText = output
     ? [output.compileOutput, output.stdout, output.stderr].filter(Boolean).join("\n")
     : "";
+
+  const stdinPanel = (
+    <div
+      className={cn(
+        "border-t border-line bg-panel-2/60 p-3.5 transition-colors",
+        needsStdin && !stdin.trim() && "bg-amber-500/[0.06] dark:bg-amber-500/[0.08]",
+      )}
+    >
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <label
+          htmlFor={`stdin-${spec.slug}`}
+          className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted"
+        >
+          Standard Input (stdin)
+          <span className="rounded-full bg-panel px-1.5 py-0.5 font-mono text-[9.5px] font-semibold normal-case tracking-normal text-muted">
+            type then run
+          </span>
+        </label>
+        <span className="font-mono text-[10px] text-muted">
+          Passed to cin / scanf / input() / Scanner
+        </span>
+      </div>
+      {needsStdin && !stdin.trim() ? (
+        <p className="mb-2 flex items-start gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium leading-relaxed text-amber-700 dark:text-amber-300">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          This code reads standard input. Type your values here (one per line), then press Run
+          Code or Ctrl+Enter.
+        </p>
+      ) : null}
+      <textarea
+        ref={stdinRef}
+        id={`stdin-${spec.slug}`}
+        rows={3}
+        value={stdin}
+        onChange={(e) => setStdin(e.target.value)}
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+            e.preventDefault();
+            handleRun();
+          }
+        }}
+        aria-label={`${spec.name} standard input`}
+        placeholder="Optional input values (one per line)..."
+        className={cn(
+          "input min-h-[68px] resize-y py-2 font-mono text-[12px]",
+          needsStdin && !stdin.trim() && "!border-amber-500/60",
+        )}
+      />
+    </div>
+  );
 
   return (
     <div className={cn("space-y-4", fullscreen && "fixed inset-0 z-50 flex flex-col bg-bg p-3 sm:p-4")}>
@@ -608,6 +677,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               trace={trace}
               onClose={() => setTrace(null)}
             />
+            {stdinPanel}
           </div>
         ) : (
           <div
@@ -648,9 +718,11 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
+                rows={lineNumbers.length}
+                wrap="off"
                 aria-label={`${spec.name} source code editor`}
                 className={cn(
-                  "w-full flex-1 resize-none border-0 bg-transparent p-4 font-mono leading-[1.6] !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0",
+                  "w-full flex-1 resize-none overflow-x-auto overflow-y-hidden border-0 bg-transparent p-4 font-mono leading-[1.6] !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0",
                   editorDark
                     ? "text-zinc-100 placeholder:text-zinc-600"
                     : "text-zinc-900 placeholder:text-zinc-400",
@@ -796,27 +868,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               ) : null}
 
               {/* Stdin Input Box */}
-              <div className="border-t border-line bg-panel-2/60 p-3.5">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label
-                    htmlFor={`stdin-${spec.slug}`}
-                    className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted"
-                  >
-                    Standard Input (stdin)
-                  </label>
-                  <span className="font-mono text-[10px] text-muted">
-                    Passed to input() / scanf() / Scanner
-                  </span>
-                </div>
-                <textarea
-                  id={`stdin-${spec.slug}`}
-                  rows={3}
-                  value={stdin}
-                  onChange={(e) => setStdin(e.target.value)}
-                  placeholder="Optional input values (one per line)..."
-                  className="input min-h-[68px] resize-y py-2 font-mono text-[12px]"
-                />
-              </div>
+              {stdinPanel}
             </div>
           </div>
         )}
