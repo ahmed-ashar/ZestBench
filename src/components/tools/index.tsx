@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentType } from "react";
+import { AudioTrimmerTool } from "@/components/tools/audio-trimmer-tool";
 import { Base64HashTool } from "@/components/tools/base64-hash-tool";
 import { BlobTool } from "@/components/tools/blob-tool";
 import { BorderRadiusTool } from "@/components/tools/border-radius-tool";
@@ -10,6 +11,8 @@ import { CodeCompilerTool } from "@/components/tools/code-compiler-tool";
 import { CodeScreenshotTool } from "@/components/tools/code-screenshot-tool";
 import { ColorContrastPaletteTool } from "@/components/tools/color-contrast-palette-tool";
 import { CronBuilderTool } from "@/components/tools/cron-builder-tool";
+import { CssAnimationTool } from "@/components/tools/css-animation-tool";
+import { CssFilterTool } from "@/components/tools/css-filter-tool";
 import { CsvViewerTool } from "@/components/tools/csv-viewer-tool";
 import { CurlConverterTool } from "@/components/tools/curl-converter-tool";
 import { DiffCheckerTool } from "@/components/tools/diff-checker-tool";
@@ -19,14 +22,19 @@ import { FakeTwitterPostTool } from "@/components/tools/fake-twitter-post-tool";
 import { FakeWhatsAppChatTool } from "@/components/tools/fake-whatsapp-chat-tool";
 import { FaviconTool } from "@/components/tools/favicon-tool";
 import { FlexboxGridTool } from "@/components/tools/flexbox-grid-tool";
+import { FluidTypeTool } from "@/components/tools/fluid-type-tool";
+import { FreelanceRateTool } from "@/components/tools/freelance-rate-tool";
+import { GithubReadmeTool } from "@/components/tools/github-readme-tool";
 import { GlassmorphismTool } from "@/components/tools/glassmorphism-tool";
 import { GradientTool } from "@/components/tools/gradient-tool";
 import { HtmlOnlineEditorTool } from "@/components/tools/html-online-editor-tool";
+import { HttpHeadersTool } from "@/components/tools/http-headers-tool";
 import { ImageCensorTool } from "@/components/tools/image-censor-tool";
 import { ImageColorExtractorTool } from "@/components/tools/image-color-extractor-tool";
 import { ImageColorPickerTool } from "@/components/tools/image-color-picker-tool";
 import { ImageCompressorTool } from "@/components/tools/image-compressor-tool";
 import { ImageCropperTool } from "@/components/tools/image-cropper-tool";
+import { ImageExifTool } from "@/components/tools/image-exif-tool";
 import { ImageFiltersTool } from "@/components/tools/image-filters-tool";
 import { ImageFormatConverterTool } from "@/components/tools/image-format-converter-tool";
 import { ImageResizerTool } from "@/components/tools/image-resizer-tool";
@@ -35,25 +43,33 @@ import { ImagesToPdfTool } from "@/components/tools/images-to-pdf-tool";
 import { ImageWhitespaceRemoverTool } from "@/components/tools/image-whitespace-remover-tool";
 import { InvoiceGeneratorTool } from "@/components/tools/invoice-generator-tool";
 import { JsonFormatterTool } from "@/components/tools/json-formatter-tool";
+import { JsonSchemaTool } from "@/components/tools/json-schema-tool";
 import { JwtDecoderTool } from "@/components/tools/jwt-decoder-tool";
 import { MarkdownEditorTool } from "@/components/tools/markdown-editor-tool";
 import { MermaidStudioTool } from "@/components/tools/mermaid-studio-tool";
 import { MeshGradientTool } from "@/components/tools/mesh-gradient-tool";
+import { MockDataTool } from "@/components/tools/mock-data-tool";
 import { NeumorphismTool } from "@/components/tools/neumorphism-tool";
 import { OgMetaPreviewerTool } from "@/components/tools/og-meta-previewer-tool";
 import { PasswordUuidTool } from "@/components/tools/password-uuid-tool";
 import { PdfMergerSplitterTool } from "@/components/tools/pdf-merger-splitter-tool";
+import { PdfMetadataTool } from "@/components/tools/pdf-metadata-tool";
 import { PdfOrganizerTool } from "@/components/tools/pdf-organizer-tool";
 import { PdfToImagesTool } from "@/components/tools/pdf-to-images-tool";
 import { PdfWatermarkTool } from "@/components/tools/pdf-watermark-tool";
 import { PlaceholderImageTool } from "@/components/tools/placeholder-image-tool";
+import { PomodoroTimerTool } from "@/components/tools/pomodoro-timer-tool";
 import { QrCodeTool } from "@/components/tools/qr-code-tool";
 import { RegexTesterTool } from "@/components/tools/regex-tester-tool";
+import { ResumeBuilderTool } from "@/components/tools/resume-builder-tool";
+import { ScreenRecorderTool } from "@/components/tools/screen-recorder-tool";
 import { ScreenshotBeautifierTool } from "@/components/tools/screenshot-beautifier-tool";
 import { SignaturePadTool } from "@/components/tools/signature-pad-tool";
 import { SocialPostTool } from "@/components/tools/social-post-tool";
+import { SqlFormatterTool } from "@/components/tools/sql-formatter-tool";
 import { SqlOnlineCompilerTool } from "@/components/tools/sql-online-compiler-tool";
 import { SvgViewerTool } from "@/components/tools/svg-viewer-tool";
+import { TailwindConverterTool } from "@/components/tools/tailwind-converter-tool";
 import { TextEffectsTool } from "@/components/tools/text-effects-tool";
 import { TimestampConverterTool } from "@/components/tools/timestamp-converter-tool";
 import { UnitConverterTool } from "@/components/tools/unit-converter-tool";
@@ -71,6 +87,10 @@ const registry: Record<string, ComponentType> = {
   "text-effects-generator": TextEffectsTool,
   "border-radius-generator": BorderRadiusTool,
   "css-flexbox-grid-playground": FlexboxGridTool,
+  "css-animation-bezier-studio": CssAnimationTool,
+  "fluid-typography-clamp-generator": FluidTypeTool,
+  "css-filter-blend-studio": CssFilterTool,
+  "tailwind-to-css-converter": TailwindConverterTool,
   "dummy-text-generator": DummyTextTool,
   "placeholder-image-generator": PlaceholderImageTool,
   "favicon-generator": FaviconTool,
@@ -78,6 +98,8 @@ const registry: Record<string, ComponentType> = {
   "screenshot-beautifier": ScreenshotBeautifierTool,
   "fake-whatsapp-chat-generator": FakeWhatsAppChatTool,
   "fake-twitter-post-generator": FakeTwitterPostTool,
+  "ats-resume-builder": ResumeBuilderTool,
+  "github-readme-builder": GithubReadmeTool,
   "image-compressor": ImageCompressorTool,
   "image-resizer": ImageResizerTool,
   "image-cropper": ImageCropperTool,
@@ -89,6 +111,7 @@ const registry: Record<string, ComponentType> = {
   "image-censor": ImageCensorTool,
   "image-whitespace-remover": ImageWhitespaceRemoverTool,
   "svg-viewer-optimizer": SvgViewerTool,
+  "image-exif-stripper": ImageExifTool,
   "json-formatter": JsonFormatterTool,
   "code-screenshot-generator": CodeScreenshotTool,
   "jwt-decoder": JwtDecoderTool,
@@ -101,11 +124,16 @@ const registry: Record<string, ComponentType> = {
   "markdown-live-editor": MarkdownEditorTool,
   "mermaid-diagram-studio": MermaidStudioTool,
   "csv-viewer-converter": CsvViewerTool,
+  "json-to-schema-generator": JsonSchemaTool,
+  "sql-formatter": SqlFormatterTool,
+  "mock-json-generator": MockDataTool,
+  "http-status-headers-inspector": HttpHeadersTool,
   "images-to-pdf": ImagesToPdfTool,
   "pdf-merger-splitter": PdfMergerSplitterTool,
   "pdf-to-images": PdfToImagesTool,
   "pdf-page-organizer": PdfOrganizerTool,
   "pdf-watermark-page-numbers": PdfWatermarkTool,
+  "pdf-metadata-cleaner": PdfMetadataTool,
   "qr-code-generator": QrCodeTool,
   "color-contrast-palette": ColorContrastPaletteTool,
   "word-counter-case-converter": WordCounterTool,
@@ -114,6 +142,10 @@ const registry: Record<string, ComponentType> = {
   "digital-signature-pad": SignaturePadTool,
   "invoice-generator": InvoiceGeneratorTool,
   "unit-converter": UnitConverterTool,
+  "audio-trimmer-recorder": AudioTrimmerTool,
+  "browser-screen-recorder": ScreenRecorderTool,
+  "pomodoro-focus-timer": PomodoroTimerTool,
+  "freelance-rate-calculator": FreelanceRateTool,
   "html-online-editor": HtmlOnlineEditorTool,
   "sql-online-compiler": SqlOnlineCompilerTool,
   "dsa-algorithm-visualizer": DsaVisualizerTool,

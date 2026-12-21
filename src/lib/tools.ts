@@ -435,6 +435,154 @@ export const tools: Tool[] = [
     ],
   },
   {
+    slug: "css-animation-bezier-studio",
+    name: "CSS Keyframe Animation & Cubic-Bezier Studio",
+    tagline: "Craft smooth CSS @keyframes and interactive cubic-bezier easing curves with live playback and instant CSS export.",
+    description:
+      "Visual CSS animation playground with interactive cubic-bezier plot, Float/Bounce/Pulse/Slide/Flip/Shake motion presets, duration/delay/loop controls, and copyable @keyframes CSS.",
+    category: "CSS Generators",
+    icon: "Activity",
+    badge: "New",
+    accent: ["#ea580c", "#f59e0b"],
+    keywords: [
+      "css animation generator",
+      "cubic bezier generator",
+      "css keyframes builder",
+      "easing curve editor",
+    ],
+    intro: [
+      "CSS Keyframe Animation & Cubic-Bezier Studio combines a live motion preview stage with a real-time SVG cubic-bezier curve plot so you can feel timing functions before pasting them into production.",
+      "Pick from 6 motion presets (Float, Bounce, Pulse, Slide Up, 3D Flip, Shake), tune easing control points or choose Smooth/Snappy/Spring presets, and copy clean `@keyframes` CSS immediately.",
+    ],
+    features: [
+      "Interactive SVG cubic-bezier curve plot with live control-point sliders",
+      "6 ready-made motion presets plus Smooth, Snappy, Spring, and Linear easing presets",
+      "Duration, delay, and iteration (Infinite / Once / 3×) controls with Replay button",
+      "Copyable production-ready @keyframes and animation shorthand CSS",
+    ],
+    faqs: [
+      {
+        q: "Can cubic-bezier y1/y2 values go above 1 or below 0?",
+        a: "Yes. Overshooting 0–1 (like the Spring preset) creates natural elastic overshoot and bounce curves in modern browsers.",
+      },
+      {
+        q: "Are the generated keyframes hardware-accelerated?",
+        a: "Yes. Every preset animates GPU-composited `transform` and `opacity` properties for smooth 60fps playback.",
+      },
+    ],
+  },
+  {
+    slug: "fluid-typography-clamp-generator",
+    name: "Fluid Typography (clamp()) & Type Scale Generator",
+    tagline: "Generate exact CSS clamp() type scales that glide smoothly from mobile to desktop without media queries.",
+    description:
+      "Calculate modular fluid typography scales (H1–H4, Body, Small) with exact CSS clamp() formulas, simulated viewport scrubbing, and copyable CSS custom properties or Tailwind config.",
+    category: "CSS Generators",
+    icon: "ALargeSmall",
+    badge: "New",
+    accent: ["#ea580c", "#e11d48"],
+    keywords: [
+      "css clamp generator",
+      "fluid typography calculator",
+      "responsive type scale",
+      "tailwind fluid font size",
+    ],
+    intro: [
+      "Fluid Typography (clamp()) & Type Scale Generator eliminates jerky media-query font jumps by computing exact linear interpolation `clamp(min, preferred, max)` tokens across your entire typographic hierarchy.",
+      "Configure mobile and desktop viewport bounds, base font sizes, and modular scale ratios—scrub the simulated viewport slider to test every breakpoint, and copy ready-to-use CSS variables or Tailwind theme config.",
+    ],
+    features: [
+      "Full 6-step modular hierarchy: Display H1, H2, H3, H4, Body, and Caption",
+      "Simulated screen width slider (320px–1600px) showing live pixel sizing",
+      "Exact rem + vw clamp() math honoring custom root font size",
+      "Dual export tabs for CSS Custom Properties and Tailwind config",
+    ],
+    faqs: [
+      {
+        q: "Why does clamp() combine rem and vw in the middle value?",
+        a: "Combining a rem intercept with a vw slope ensures text scales smoothly with screen width while still respecting user browser zoom and accessibility font preferences.",
+      },
+      {
+        q: "Do modern browsers support CSS clamp()?",
+        a: "Yes. CSS `clamp()` has universal support across Chrome, Edge, Safari, and Firefox on desktop and mobile.",
+      },
+    ],
+  },
+  {
+    slug: "css-filter-blend-studio",
+    name: "CSS Filter, Backdrop & Blend Mode Studio",
+    tagline: "Tune blur, brightness, contrast, saturate, hue-rotate, and mix-blend-mode visually with curated presets and CSS export.",
+    description:
+      "Real-time CSS filter and mix-blend-mode playground featuring 9 live filter sliders, 10 blend modes, optional custom photo testing, curated presets, and one-click CSS copy.",
+    category: "CSS Generators",
+    icon: "Sliders",
+    badge: "New",
+    accent: ["#ea580c", "#7c3aed"],
+    keywords: [
+      "css filter generator",
+      "mix blend mode playground",
+      "css image filter studio",
+      "duotone css generator",
+    ],
+    intro: [
+      "CSS Filter, Backdrop & Blend Mode Studio lets you experiment with GPU-accelerated CSS `filter` chains and `mix-blend-mode` effects in real time—on our built-in color stage or your own uploaded photo.",
+      "Start from Vivid, Noir, Warm Vintage, Cyber Glow, Duotone Blend, or Soft Frost presets, fine-tune 9 individual filter sliders, and copy clean single-line CSS immediately.",
+    ],
+    features: [
+      "9 live CSS filter sliders: blur, brightness, contrast, saturate, hue-rotate, sepia, grayscale, invert & opacity",
+      "10 CSS mix-blend-mode options with customizable backdrop stage color",
+      "6 curated one-click presets plus local custom photo preview upload",
+      "Clean, minimal CSS output omitting default unchanged filter values",
+    ],
+    faqs: [
+      {
+        q: "Are uploaded test photos sent to a server?",
+        a: "No. Test photos are read locally via FileReader Data URLs in your browser and never uploaded.",
+      },
+      {
+        q: "How do I create a CSS duotone effect?",
+        a: "Click the Duotone Blend preset (or set Grayscale to 100%, Mix Blend Mode to multiply, and pick any brand color for the stage backdrop).",
+      },
+    ],
+  },
+  {
+    slug: "tailwind-to-css-converter",
+    name: "Tailwind CSS to Vanilla CSS Converter",
+    tagline: "Translate Tailwind utility class strings into clean standard CSS declarations with hover, focus, and media-query blocks.",
+    description:
+      "Paste Tailwind utility classes (including spacing, flex/grid, typography, colors, hover:, focus:, and sm/md/lg: breakpoints) to generate crisp vanilla CSS rules locally.",
+    category: "CSS Generators",
+    icon: "ArrowRightLeft",
+    badge: "New",
+    accent: ["#06b6d4", "#2563eb"],
+    keywords: [
+      "tailwind to css converter",
+      "convert tailwind classes to css",
+      "tailwind utility translator",
+      "css converter",
+    ],
+    intro: [
+      "Tailwind CSS to Vanilla CSS Converter translates Tailwind utility lists—including `className=\"...\"` snippets straight from JSX—into clean, readable standard CSS rules.",
+      "It resolves spacing scales, layout utilities, typography, borders, radii, shadows, palette colors, arbitrary `[value]` tokens, and automatically groups `hover:`, `focus:`, and responsive `sm:/md:/lg:/xl:` variants.",
+    ],
+    features: [
+      "Translates flex, grid, spacing, sizing, typography, borders, radii, shadows & colors",
+      "Groups hover:, focus:, and responsive sm/md/lg/xl media-query blocks cleanly",
+      "Customizable target CSS selector plus 3 starter component snippets",
+      "Transparent counter showing translated and any skipped custom tokens",
+    ],
+    faqs: [
+      {
+        q: "Can I paste JSX className attributes directly?",
+        a: "Yes. The parser automatically strips `className=`, `class=`, quotes, and braces before translating utility tokens.",
+      },
+      {
+        q: "Does it support arbitrary values like bg-[#ea580c] or p-[18px]?",
+        a: "Yes. Bracketed arbitrary spacing, sizing, and color tokens are extracted directly into standard CSS properties.",
+      },
+    ],
+  },
+  {
     slug: "dummy-text-generator",
     name: "Dummy Text Generator",
     tagline: "Generate placeholder lorem ipsum text instantly, as plain text or HTML.",
@@ -689,6 +837,80 @@ export const tools: Tool[] = [
       {
         q: "What resolution can I export at?",
         a: "Download PNG, JPG, WebP, or PDF at 1× Standard, 2× Retina HD, or 3× Ultra resolution, or copy directly to your clipboard.",
+      },
+    ],
+  },
+  {
+    slug: "ats-resume-builder",
+    name: "ATS-Friendly Resume / CV Builder",
+    tagline: "Create a clean, single-column ATS-safe resume with live A4 preview, JSON draft backup, and instant PDF download.",
+    description:
+      "Build recruiter-ready resumes featuring Summary, Work Experience, Projects, Skills, and Education sections with zero watermarks, JSON save/load drafts, and local jsPDF export.",
+    category: "Content Tools",
+    icon: "Briefcase",
+    badge: "New",
+    accent: ["#4f46e5", "#2563eb"],
+    keywords: [
+      "ats resume builder free",
+      "cv maker pdf no watermark",
+      "developer resume template",
+      "single column ats cv",
+    ],
+    intro: [
+      "ATS-Friendly Resume / CV Builder focuses on what actually gets interviews: crisp single-column hierarchy, scannable bullet points, and machine-readable PDF text that Applicant Tracking Systems parse cleanly.",
+      "Edit experience, projects, skills, and education with live A4 preview, back up your draft as JSON anytime, and export a watermark-free PDF straight from your browser.",
+    ],
+    features: [
+      "Clean single-column ATS-safe typography and structured section headers",
+      "Dynamic Work Experience and Education lists with live A4 preview",
+      "Save & Load JSON draft backups so you can iterate anytime without an account",
+      "Instant multi-page watermark-free PDF export via jsPDF",
+    ],
+    faqs: [
+      {
+        q: "Why is a single-column layout better for ATS systems?",
+        a: "Many automated resume parsers scramble multi-column tables and graphic sidebars. A clean single-column text flow ensures every job title, date, and skill is extracted accurately.",
+      },
+      {
+        q: "Is my resume stored on a server?",
+        a: "No. Everything runs locally in your browser, and you can export a local JSON backup file to resume editing later.",
+      },
+    ],
+  },
+  {
+    slug: "github-readme-builder",
+    name: "GitHub Profile README Builder",
+    tagline: "Design a standout GitHub profile README with shields.io tech badges, stats cards, live preview, and .md export.",
+    description:
+      "Visual GitHub profile README generator with bio highlights, clickable tech stack shields.io badges, optional GitHub Stats & Top Languages widgets, and instant README.md download.",
+    category: "Content Tools",
+    icon: "BookOpen",
+    badge: "New",
+    accent: ["#4f46e5", "#7c3aed"],
+    keywords: [
+      "github profile readme generator",
+      "github readme badges",
+      "developer profile markdown",
+      "shields io badge builder",
+    ],
+    intro: [
+      "GitHub Profile README Builder helps developers craft a polished profile landing page in under two minutes without memorizing HTML alignment tags or shields.io badge URLs.",
+      "Toggle your tech stack skills, fill in current projects and contact links, optionally include live GitHub Stats & Top Languages cards, and copy or download your ready-to-commit README.md.",
+    ],
+    features: [
+      "Clickable tech stack selector generating authentic shields.io for-the-badge links",
+      "Optional GitHub Stats & Top Languages card embeds tied to your username",
+      "Switch between Visual Preview and Raw README.md tabs instantly",
+      "One-click Copy Markdown or Download README.md file",
+    ],
+    faqs: [
+      {
+        q: "Where do I put the generated README.md on GitHub?",
+        a: "Create a public repository with the exact same name as your GitHub username (e.g. `username/username`) and place this `README.md` at the root.",
+      },
+      {
+        q: "Can I customize the badges after downloading?",
+        a: "Yes. The output is clean standard GitHub-Flavored Markdown that you can tweak freely in any editor.",
       },
     ],
   },
@@ -1077,6 +1299,43 @@ export const tools: Tool[] = [
       {
         q: "Is pasted SVG markup sanitized before previewing?",
         a: "Yes. Any embedded script tags or inline event handlers are stripped before rendering on the preview canvas.",
+      },
+    ],
+  },
+  {
+    slug: "image-exif-stripper",
+    name: "Image EXIF Metadata Viewer & Stripper",
+    tagline: "Inspect embedded camera & GPS metadata inside photos and export a 100% metadata-free clean image locally.",
+    description:
+      "Read JPEG EXIF tags (camera make, model, software, timestamps, and GPS presence) locally in your browser and strip all EXIF, GPS, and XMP metadata cleanly before sharing.",
+    category: "Image Tools",
+    icon: "ShieldOff",
+    badge: "New",
+    accent: ["#0284c7", "#059669"],
+    keywords: [
+      "remove exif data online",
+      "strip gps from photo",
+      "exif metadata viewer",
+      "photo privacy cleaner",
+    ],
+    intro: [
+      "Image EXIF Metadata Viewer & Stripper inspects binary JPEG APP1 EXIF headers right inside your browser to show embedded camera details, editing software, timestamps, and GPS location blocks.",
+      "Click Strip EXIF & Download to re-encode your photo cleanly onto an HTML5 Canvas as JPG, PNG, or WebP—removing 100% of hidden EXIF, GPS, and XMP metadata with zero cloud uploads.",
+    ],
+    features: [
+      "Local binary JPEG EXIF & GPS IFD detector with instant privacy alert banner",
+      "Displays dimensions, MIME type, camera make/model, software, and timestamps",
+      "One-click metadata strip via clean Canvas re-encoding in JPG, PNG, or WebP",
+      "Configurable export quality with original vs clean file size comparison",
+    ],
+    faqs: [
+      {
+        q: "Does stripping EXIF remove GPS coordinates completely?",
+        a: "Yes. Re-encoding image pixels through HTML5 Canvas outputs a brand-new image file with zero EXIF, GPS, IPTC, or XMP metadata blocks.",
+      },
+      {
+        q: "Are my personal photos uploaded to inspect metadata?",
+        a: "Never. Both EXIF parsing and clean re-encoding run 100% locally in your browser.",
       },
     ],
   },
@@ -1520,6 +1779,154 @@ export const tools: Tool[] = [
     ],
   },
   {
+    slug: "json-to-schema-generator",
+    name: "JSON to Zod / TypeScript / Pydantic Generator",
+    tagline: "Turn any JSON API payload into strict Zod schemas, TypeScript interfaces, JSON Schema, or Python Pydantic v2 models.",
+    description:
+      "Infer strongly typed Zod validators, TypeScript interfaces, JSON Schema (Draft 2020-12), and Python Pydantic v2 BaseModel classes from raw JSON locally in your browser.",
+    category: "Developer Tools",
+    icon: "FileJson",
+    badge: "New",
+    accent: ["#2563eb", "#7c3aed"],
+    keywords: [
+      "json to zod",
+      "json to typescript interface",
+      "json to pydantic",
+      "json schema generator",
+    ],
+    intro: [
+      "JSON to Zod / TypeScript / Pydantic Generator inspects real API payloads and immediately outputs strongly typed schemas for TypeScript and Python codebases.",
+      "It automatically detects emails, URLs, ISO datetimes, integers, nulls, and nested arrays/objects—letting you toggle optional fields, customize the root symbol name, and copy or download ready-to-use files.",
+    ],
+    features: [
+      "4 instant targets: Zod Schema, TypeScript Interfaces, JSON Schema (2020-12), and Pydantic v2",
+      "Smart string format inference for emails, URLs, and ISO-8601 timestamps",
+      "Configurable root name, export keyword, and optional-field toggles",
+      "Starter API payloads plus one-click copy or file download (.ts, .json, .py)",
+    ],
+    faqs: [
+      {
+        q: "Does the Zod generator also output the inferred TypeScript type?",
+        a: "Yes. Every Zod output appends `type RootName = z.infer<typeof rootNameSchema>;` so runtime validation and static types stay synced.",
+      },
+      {
+        q: "Are nested JSON objects converted into separate Pydantic classes?",
+        a: "Yes. Nested objects automatically emit clean, named Python BaseModel subclasses above your root model.",
+      },
+    ],
+  },
+  {
+    slug: "sql-formatter",
+    name: "SQL Formatter & Query Beautifier",
+    tagline: "Beautify, indent, uppercase/lowercase, or minify PostgreSQL, MySQL, and SQLite queries locally in one click.",
+    description:
+      "Cleanly format complex SQL SELECT, JOIN, CTE (WITH), GROUP BY, and DDL statements with configurable keyword casing, 2/4-space indentation, single-line minify, and literal protection.",
+    category: "Developer Tools",
+    icon: "AlignJustify",
+    badge: "New",
+    accent: ["#0284c7", "#2563eb"],
+    keywords: [
+      "sql formatter online",
+      "sql beautifier",
+      "format postgresql query",
+      "sql minifier",
+    ],
+    intro: [
+      "SQL Formatter & Query Beautifier transforms dense one-line database queries into crisp, readable SQL with consistent clause breaks and indentation.",
+      "Choose UPPERCASE, lowercase, or preserved keyword casing, switch between 2-space and 4-space indents, minify queries for logs, and inspect SELECT/JOIN query stats—while keeping string literals and comments untouched.",
+    ],
+    features: [
+      "Formats SELECT, WITH CTEs, JOINs, WHERE, GROUP BY, HAVING, ORDER BY, and DDL statements",
+      "UPPERCASE, lowercase, or preserve-case SQL keyword controls",
+      "2-space / 4-space indentation plus single-line SQL minifier toggle",
+      "Protects quoted string literals and inline SQL comments safely",
+    ],
+    faqs: [
+      {
+        q: "Will SQL formatting alter text inside single-quoted string literals?",
+        a: "No. String literals and SQL comments are tokenized and protected before formatting, then restored verbatim.",
+      },
+      {
+        q: "Which SQL dialects work best?",
+        a: "Standard ANSI SQL, PostgreSQL, MySQL, MariaDB, and SQLite queries all format cleanly.",
+      },
+    ],
+  },
+  {
+    slug: "mock-json-generator",
+    name: "Mock JSON & Fake Dataset Generator",
+    tagline: "Design custom schemas visually and generate reproducible fake JSON, CSV, or SQL INSERT datasets in milliseconds.",
+    description:
+      "Visual mock data generator supporting names, emails, UUIDs, phones, cities, companies, prices, booleans, dates, and status enums—seeded for reproducibility with JSON, CSV, and SQL exports.",
+    category: "Developer Tools",
+    icon: "FlaskConical",
+    badge: "New",
+    accent: ["#7c3aed", "#ec4899"],
+    keywords: [
+      "mock json generator",
+      "fake data generator",
+      "dummy csv generator",
+      "seed sql insert generator",
+    ],
+    intro: [
+      "Mock JSON & Fake Dataset Generator builds realistic test payloads for frontend prototypes, load tests, and database seeding without writing boilerplate scripts.",
+      "Add or rename schema fields, pick from 13 built-in generators, scale from 1 to 200 reproducible seeded rows, and export directly as JSON, CSV, or SQL INSERT statements.",
+    ],
+    features: [
+      "Visual field builder with 13 types: ID, UUID v4, Name, Email, Phone, City, Company, Job, Price & more",
+      "Deterministic seeded PRNG for reproducible test fixtures plus 1-click New Seed",
+      "Generate 1–200 records instantaneously in browser memory",
+      "Instant JSON, CSV, and SQL INSERT copy & file download",
+    ],
+    faqs: [
+      {
+        q: "Why does the generator use a seed number?",
+        a: "A deterministic seed ensures the same schema and seed always reproduce identical test fixtures across teammates and QA runs. Click New Seed anytime for fresh data.",
+      },
+      {
+        q: "Can I seed a database directly from this tool?",
+        a: "Yes. Switch to the SQL INSERT tab, enter your table name, and copy or download ready-to-run INSERT statements.",
+      },
+    ],
+  },
+  {
+    slug: "http-status-headers-inspector",
+    name: "HTTP Status Code & Security Headers Inspector",
+    tagline: "Audit raw HTTP response headers for an A+–D security score and search every 1xx–5xx HTTP status code.",
+    description:
+      "Paste raw HTTP response headers to check HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy with instant fix snippets—plus a searchable 1xx–5xx status guide.",
+    category: "Developer Tools",
+    icon: "ShieldCheck",
+    badge: "New",
+    accent: ["#059669", "#2563eb"],
+    keywords: [
+      "http security headers checker",
+      "http status codes list",
+      "csp hsts header audit",
+      "rest api status guide",
+    ],
+    intro: [
+      "HTTP Status Code & Security Headers Inspector combines a local HTTP security header grader with a fast, searchable reference for every common 1xx–5xx status code.",
+      "Paste output from `curl -I` or browser DevTools to score HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, and Permissions-Policy—and copy recommended header fixes in one click.",
+    ],
+    features: [
+      "Instant A+–D security posture grade across 6 core browser security headers",
+      "One-click Copy Fix snippets for every missing security header",
+      "Searchable & filterable 1xx, 2xx, 3xx, 4xx, and 5xx HTTP status reference",
+      "100% local analysis — pasted internal or staging headers never leave your device",
+    ],
+    faqs: [
+      {
+        q: "How do I grab raw HTTP headers from my site or API?",
+        a: "Run `curl -I https://your-site.com` in your terminal or copy response headers from the Network tab in Chrome/Firefox DevTools, then paste them into the auditor.",
+      },
+      {
+        q: "Does this tool send requests to my server?",
+        a: "No. It audits the raw headers you paste strictly inside your browser, making it safe for localhost and private staging environments.",
+      },
+    ],
+  },
+  {
     slug: "images-to-pdf",
     name: "Images to PDF",
     tagline: "Combine multiple PNG, JPG, or WebP images into a single clean PDF locally in your browser.",
@@ -1687,6 +2094,43 @@ export const tools: Tool[] = [
       {
         q: "Are my confidential PDFs uploaded to any server?",
         a: "Never. Both the Page 1 preview and final PDF stamping happen entirely in browser memory.",
+      },
+    ],
+  },
+  {
+    slug: "pdf-metadata-cleaner",
+    name: "PDF Metadata Editor & Privacy Cleaner",
+    tagline: "Inspect, edit, or wipe hidden PDF Title, Author, Subject, Creator, and Producer metadata locally.",
+    description:
+      "View embedded PDF document properties locally via pdf-lib, edit metadata fields cleanly, or wipe all hidden author/software tags in one click before sharing PDFs.",
+    category: "PDF Tools",
+    icon: "FileLock2",
+    badge: "New",
+    accent: ["#dc2626", "#7c3aed"],
+    keywords: [
+      "pdf metadata editor",
+      "remove pdf author metadata",
+      "clean pdf properties online",
+      "pdf privacy tool",
+    ],
+    intro: [
+      "PDF Metadata Editor & Privacy Cleaner reveals hidden document properties—including Author, Creator app, PDF Producer, Subject, and Keywords—embedded inside your PDF files.",
+      "Update fields cleanly for publishing or click Wipe All Metadata to strip personal and software fingerprints locally with pdf-lib while keeping every page visually untouched.",
+    ],
+    features: [
+      "Reads Title, Author, Subject, Keywords, Creator, and Producer fields locally",
+      "One-click Wipe All Metadata button for privacy-clean document sharing",
+      "Edit and save custom PDF properties without re-rendering pages or fonts",
+      "100% browser-side processing via pdf-lib — zero cloud uploads",
+    ],
+    faqs: [
+      {
+        q: "Does wiping metadata change how my PDF pages look?",
+        a: "Not at all. Only the PDF Info dictionary properties are updated; page graphics, text layers, and links remain identical.",
+      },
+      {
+        q: "Is my PDF uploaded anywhere to strip metadata?",
+        a: "Never. All parsing and saving happens inside your browser's local memory.",
       },
     ],
   },
@@ -1961,6 +2405,154 @@ export const tools: Tool[] = [
       {
         q: "Does Digital Storage use binary (1024) units?",
         a: "Yes. KB, MB, GB, and TB scale by powers of 1024 (1 KB = 1024 Bytes, 1 Byte = 8 Bits), matching operating system and RAM sizes.",
+      },
+    ],
+  },
+  {
+    slug: "audio-trimmer-recorder",
+    name: "Browser Audio Trimmer & Voice Recorder",
+    tagline: "Upload MP3/WAV/OGG or record your mic, trim visually on a waveform, and export crisp 16-bit PCM .WAV locally.",
+    description:
+      "Client-side Web Audio waveform editor and microphone recorder with visual start/end trim controls, instant selection playback, and lossless 16-bit PCM .WAV export.",
+    category: "Utility Tools",
+    icon: "AudioLines",
+    badge: "New",
+    accent: ["#0d9488", "#0284c7"],
+    keywords: [
+      "audio trimmer online",
+      "cut mp3 browser",
+      "voice recorder wav",
+      "waveform audio cutter",
+    ],
+    intro: [
+      "Browser Audio Trimmer & Voice Recorder decodes MP3, WAV, OGG, and M4A tracks—or captures live microphone audio—straight inside your browser using the Web Audio API.",
+      "Inspect the rendered waveform, drag trim start and end points, audition the trimmed segment, and download a clean 16-bit PCM .WAV file without uploading audio anywhere.",
+    ],
+    features: [
+      "Interactive Canvas waveform renderer with highlighted trim window",
+      "Upload local audio files or record microphone clips directly in-browser",
+      "Live Play Trim preview using native Web Audio playback",
+      "Pure client-side 16-bit PCM .WAV export with zero server uploads",
+    ],
+    faqs: [
+      {
+        q: "Are my voice recordings uploaded to any cloud server?",
+        a: "Never. Recording, waveform decoding, trimming, and WAV encoding run 100% locally in your browser's memory.",
+      },
+      {
+        q: "Which audio formats can I load?",
+        a: "Any audio format supported by your browser's Web Audio decoder, including MP3, WAV, OGG, WebM, and M4A.",
+      },
+    ],
+  },
+  {
+    slug: "browser-screen-recorder",
+    name: "Browser Screen & Mic Recorder",
+    tagline: "Record any browser tab, app window, or monitor with optional microphone narration into zero-upload .WebM video.",
+    description:
+      "Zero-watermark local screen recorder powered by MediaRecorder and getDisplayMedia with pause/resume, optional mic mixing, instant playback preview, and .WebM download.",
+    category: "Utility Tools",
+    icon: "Video",
+    badge: "New",
+    accent: ["#dc2626", "#ea580c"],
+    keywords: [
+      "screen recorder online",
+      "browser screen capture",
+      "free screen recorder no watermark",
+      "record screen webm",
+    ],
+    intro: [
+      "Browser Screen & Mic Recorder captures tutorials, bug reports, and product demos directly in your browser—no Chrome extensions, sign-ups, or watermarks required.",
+      "Optionally mix microphone narration with tab or system audio, pause and resume mid-recording, review your video instantly inside the built-in player, and download the .WebM file locally.",
+    ],
+    features: [
+      "Capture browser tab, application window, or entire screen at 30fps",
+      "Optional microphone and tab/system audio mixing via Web Audio API",
+      "Pause, Resume, live recording timer, and in-session clip library",
+      "Instant local .WebM video playback and watermark-free download",
+    ],
+    faqs: [
+      {
+        q: "Does this screen recorder add a watermark or time limit?",
+        a: "No. Everything records locally using your browser's MediaRecorder API with zero watermarks or artificial time caps.",
+      },
+      {
+        q: "Where are my recorded videos stored?",
+        a: "Videos stay strictly in your browser tab's memory until you download them or close the tab.",
+      },
+    ],
+  },
+  {
+    slug: "pomodoro-focus-timer",
+    name: "Pomodoro Focus Timer & Ambient Noise Mixer",
+    tagline: "Stay in deep focus with customizable Pomodoro cycles, local task checklist, and offline Brown/Pink/White noise.",
+    description:
+      "Distraction-free Pomodoro countdown timer with circular progress ring, customizable Focus/Break intervals, localStorage task list, and Web Audio synthesized Brown, Pink, and White focus noise.",
+    category: "Utility Tools",
+    icon: "Timer",
+    badge: "New",
+    accent: ["#ea580c", "#f59e0b"],
+    keywords: [
+      "pomodoro timer online",
+      "focus timer brown noise",
+      "study timer with tasks",
+      "pink noise generator",
+    ],
+    intro: [
+      "Pomodoro Focus Timer & Ambient Noise Mixer pairs a clean circular Focus / Short Break / Long Break countdown with a real-time Web Audio noise synthesizer—generating smooth Brown, Pink, or White noise with zero external audio downloads.",
+      "Track completed focus sessions and manage a persistent local task checklist that stays saved in your browser between visits.",
+    ],
+    features: [
+      "Customizable Focus, Short Break, and Long Break intervals with progress ring",
+      "Synthesized offline Brown Noise, Pink Noise, and White Noise ambient mixer",
+      "Gentle Web Audio session completion chime and session counter",
+      "Persistent localStorage task checklist for deep work sessions",
+    ],
+    faqs: [
+      {
+        q: "Does the ambient noise require internet streaming?",
+        a: "No. Brown, Pink, and White noise buffers are synthesized mathematically on the fly via the Web Audio API, so playback is instant and completely offline.",
+      },
+      {
+        q: "Are my tasks saved if I refresh the page?",
+        a: "Yes. Your checklist is persisted in your browser's localStorage automatically.",
+      },
+    ],
+  },
+  {
+    slug: "freelance-rate-calculator",
+    name: "Freelance Hourly Rate & Project Calculator",
+    tagline: "Calculate profitable hourly, daily, and fixed-scope freelance rates across PKR, USD, EUR, GBP, and AED.",
+    description:
+      "Plan sustainable freelance pricing by factoring in net income goals, business overhead, taxes, billable hours, vacation weeks, and scope buffers with instant multi-currency rate cards.",
+    category: "Utility Tools",
+    icon: "Calculator",
+    badge: "New",
+    accent: ["#059669", "#0d9488"],
+    keywords: [
+      "freelance hourly rate calculator",
+      "project quote calculator",
+      "freelance pricing pkr usd",
+      "day rate calculator",
+    ],
+    intro: [
+      "Freelance Hourly Rate & Project Calculator turns your annual take-home target into realistic hourly rates, 8-hour day rates, weekly retainers, and fixed-scope project quotes.",
+      "Adjust billable hours per week, paid/unpaid vacation weeks, monthly software/office overhead, tax rate, and profit buffer across USD, PKR, EUR, GBP, and AED—then copy your formatted rate card in one click.",
+    ],
+    features: [
+      "Multi-currency support: USD, PKR, EUR, GBP, and AED with smart defaults",
+      "Calculates break-even floor rate, buffered recommended rate, day rate & fixed project quote",
+      "Visual annual revenue split bar (Take-Home vs Estimated Tax vs Overhead Expenses)",
+      "One-click Copy Rate Card summary for client proposals",
+    ],
+    faqs: [
+      {
+        q: "Why should billable hours per week be lower than 40?",
+        a: "Most freelancers spend 25–35% of their week on non-billable tasks like client calls, proposals, accounting, and learning. Budgeting ~25–30 billable hours/week prevents underpricing.",
+      },
+      {
+        q: "What is the scope buffer percentage?",
+        a: "A 15–25% buffer protects your margins against unexpected revisions, scope creep, and currency/payment gateway fees.",
       },
     ],
   },
