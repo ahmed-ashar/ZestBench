@@ -13,4 +13,3 @@ yarn-error.log*
 next-env.d.ts
 tsconfig.tsbuildinfo
 favicon-pack.zip
-.agents/
