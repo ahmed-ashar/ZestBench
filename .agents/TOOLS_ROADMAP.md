@@ -9,7 +9,7 @@
 
 ## Global Design & Engineering Rules (Apply to Every Batch)
 
-1. **Follow REA Evidence-First Rule:** See `.agents/rules/rea-workflow.md` and `.agents/skills/reverse-engineer-anything/SKILL.md`.
+1. **Follow REA Evidence-First Rule:** See `.agents/rules/rea-workflow.md` and `.agents/skills/web-research/SKILL.md`.
 2. **Preserve ZestBench Identity:**
    - Signal Orange (`brand-50..900` — **never** `orange-*` because Tailwind `orange` is mapped to flat `var(--orange)`) + Neutral Slate (`#fafafa` light / `#0c0c0e` dark / `#111215` obsidian).
    - Fonts: `Outfit` (`font-heading`), `Plus Jakarta Sans` (body), `JetBrains Mono` (`font-mono`).

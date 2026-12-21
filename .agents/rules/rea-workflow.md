@@ -7,7 +7,7 @@ trigger: always_on
 Whenever the user provides a reference website, app, or tool URL to replicate or add to **ZestBench**:
 
 1. **Follow REA (`https://github.com/morluto/rea`) Evidence-First Methodology:**
-   - Check the installed skill at `.agents/skills/reverse-engineer-anything/SKILL.md`.
+   - Check the installed skill at `.agents/skills/web-research/SKILL.md`.
    - If the `rea` MCP server or `rea-agents` CLI is available (requires Node.js `>=24.22.1`), inspect the target using REA tools first.
    - If `rea-agents` is unavailable on the current Node version, still apply REA's strict evidence-first discipline: fetch and inspect the real live routes, network/API contracts, runtime behavior, and feature inventory directly — never guess or hallucinate features, and verify every external runtime/endpoint before relying on it.
 2. **Preserve ZestBench's Original Identity (No Copyright Copying):**
