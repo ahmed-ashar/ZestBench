@@ -397,6 +397,44 @@ export const tools: Tool[] = [
     ],
   },
   {
+    slug: "css-flexbox-grid-playground",
+    name: "CSS Flexbox & Grid Visual Playground",
+    tagline: "Design Flexbox and CSS Grid layouts visually with per-item spans, responsive presets, and instant CSS + Tailwind export.",
+    description:
+      "Interactive CSS Grid and Flexbox layout builder with live item selection, column/row span and flex-grow controls, Bento/Holy Grail/Navbar presets, and copyable standard CSS & Tailwind code.",
+    category: "CSS Generators",
+    icon: "LayoutGrid",
+    badge: "New",
+    accent: ["#ea580c", "#f97316"],
+    keywords: [
+      "css grid generator",
+      "flexbox playground",
+      "tailwind grid builder",
+      "bento grid generator",
+      "css layout generator",
+    ],
+    intro: [
+      "CSS Flexbox & Grid Visual Playground lets you prototype modern page layouts interactively—switching smoothly between CSS Grid and Flexbox while watching every box update live.",
+      "Click any item to adjust its column span, row span, or flex-grow weight, start from Bento Grid, Card Grid, Holy Grail, or Navbar presets, and copy production-ready Standard CSS or Tailwind CSS markup in one click.",
+    ],
+    features: [
+      "Switchable CSS Grid and Flexbox engines with live interactive stage",
+      "Click-to-select items (up to 12) with per-item col-span, row-span, label & flex-grow controls",
+      "Ready-made presets: Bento Grid, Card Grid, Holy Grail, and Navbar Flex",
+      "Dual export tabs generating both Standard CSS and Tailwind utility classes",
+    ],
+    faqs: [
+      {
+        q: "Can I export Tailwind CSS classes in addition to vanilla CSS?",
+        a: "Yes. Toggle between Standard CSS and Tailwind CSS tabs below the preview canvas to copy whichever format your project uses.",
+      },
+      {
+        q: "How do I make an item span multiple columns or rows?",
+        a: "In CSS Grid mode, click any box in the preview stage and adjust its Column Span and Row Span sliders in the right-hand panel.",
+      },
+    ],
+  },
+  {
     slug: "dummy-text-generator",
     name: "Dummy Text Generator",
     tagline: "Generate placeholder lorem ipsum text instantly, as plain text or HTML.",
@@ -1005,6 +1043,44 @@ export const tools: Tool[] = [
     ],
   },
   {
+    slug: "svg-viewer-optimizer",
+    name: "SVG Viewer, Recolor & PNG Converter",
+    tagline: "Preview SVGs on a zoomable checkerboard, clean & minify markup, recolor fills/strokes, and export 1×–4× PNG or WebP.",
+    description:
+      "Paste SVG markup or drop .svg files to inspect vector graphics live, strip comments and metadata for smaller files, override fill/stroke colors, and export retina 1×–4× PNG, WebP, or Data URIs.",
+    category: "Image Tools",
+    icon: "PenTool",
+    badge: "New",
+    accent: ["#0284c7", "#2563eb"],
+    keywords: [
+      "svg viewer online",
+      "svg to png converter",
+      "svg optimizer minifier",
+      "recolor svg online",
+      "svg data uri",
+    ],
+    intro: [
+      "SVG Viewer, Recolor & PNG Converter gives designers and front-end developers an instant local sandbox for inspecting, cleaning, and converting vector icons and illustrations.",
+      "Zoom smoothly across a transparent checkerboard stage, override fill or stroke hex colors without manually editing every path, minify markup with live byte-savings stats, and export crisp 1×–4× PNG, WebP, optimized SVG, or Data URI strings.",
+    ],
+    features: [
+      "Live zoomable transparent checkerboard preview (25%–250%) with .svg drag-and-drop",
+      "Lightweight SVG minifier stripping comments, XML headers, and editor metadata with % savings",
+      "One-click fill and stroke color override controls",
+      "Export optimized .SVG, 1×–4× HD PNG/WebP, or copyable SVG Data URI",
+    ],
+    faqs: [
+      {
+        q: "How sharp are the exported PNG images?",
+        a: "Choose 1×, 2×, 3×, or 4× scale to rasterize your SVG vector directly at crisp retina resolution up to 4096px.",
+      },
+      {
+        q: "Is pasted SVG markup sanitized before previewing?",
+        a: "Yes. Any embedded script tags or inline event handlers are stripped before rendering on the preview canvas.",
+      },
+    ],
+  },
+  {
     slug: "json-formatter",
     name: "JSON Formatter & Converter",
     tagline: "Validate, beautify, minify JSON, and convert to YAML, CSV, or TypeScript interfaces instantly.",
@@ -1330,6 +1406,120 @@ export const tools: Tool[] = [
     ],
   },
   {
+    slug: "markdown-live-editor",
+    name: "Markdown Live Editor & HTML/PDF Exporter",
+    tagline: "Write GitHub-Flavored Markdown with a split live preview, formatting toolbar, and one-click HTML, .md, and PDF export.",
+    description:
+      "Split-pane GFM Markdown editor featuring quick formatting buttons, tables, checklists, fenced code blocks, word & reading-time stats, standalone HTML download, and print-to-PDF export.",
+    category: "Developer Tools",
+    icon: "FileText",
+    badge: "New",
+    accent: ["#2563eb", "#4f46e5"],
+    keywords: [
+      "markdown live editor",
+      "markdown to html",
+      "markdown to pdf",
+      "gfm markdown preview",
+      "readme editor online",
+    ],
+    intro: [
+      "Markdown Live Editor & HTML/PDF Exporter gives you a distraction-free GitHub-Flavored Markdown workspace with live synchronized preview and a quick formatting toolbar for headings, tables, code fences, links, and task checklists.",
+      "Switch between Split, Editor, Preview, and Raw HTML modes, monitor word count and reading time, and export clean .md files, styled standalone .html pages, or print-ready PDFs.",
+    ],
+    features: [
+      "Live split GFM preview supporting headings, tables, checklists, blockquotes, and fenced code blocks",
+      "One-click formatting toolbar for H1–H3, Bold, Italic, Code, Checklist, Table, and Links",
+      "Live word count, character count, line count, and reading-time diagnostics",
+      "Copy HTML, download .md or standalone .html, and one-click Print / Save as PDF",
+    ],
+    faqs: [
+      {
+        q: "Does the Markdown preview safely sanitize raw HTML?",
+        a: "Yes. Raw HTML tags are escaped before Markdown rendering so untrusted snippets cannot execute scripts in your browser.",
+      },
+      {
+        q: "How do I save my Markdown document as a PDF?",
+        a: "Click Print / PDF to open a clean print-styled document view and choose Save as PDF in your browser's print dialog.",
+      },
+    ],
+  },
+  {
+    slug: "mermaid-diagram-studio",
+    name: "Mermaid Diagram & Flowchart Studio",
+    tagline: "Design flowcharts, sequence diagrams, ERDs, state machines, and architecture graphs with live SVG & 2× PNG export.",
+    description:
+      "Interactive Mermaid.js diagram studio with live code-to-diagram rendering, curated templates, Light/Dark/Neutral themes, zoom controls, and crisp vector SVG + 2× PNG downloads.",
+    category: "Developer Tools",
+    icon: "Workflow",
+    badge: "New",
+    accent: ["#7c3aed", "#2563eb"],
+    keywords: [
+      "mermaid live editor",
+      "mermaid diagram generator",
+      "flowchart maker online",
+      "sequence diagram editor",
+      "erd diagram tool",
+    ],
+    intro: [
+      "Mermaid Diagram & Flowchart Studio turns plain-text Mermaid definitions into crisp vector diagrams right inside your browser—ideal for READMEs, technical specs, and architecture reviews.",
+      "Start from 5 curated templates (Flowchart, Sequence Diagram, ERD, State Machine, System Architecture), switch between Light, Dark, and Neutral themes, zoom in smoothly, and export clean SVG or high-DPI 2× PNG assets.",
+    ],
+    features: [
+      "Live Mermaid.js vector renderer with inline syntax error diagnostics",
+      "5 ready-to-edit templates: Flowchart, Sequence Diagram, ERD, State Machine & Architecture",
+      "Light, Dark, and Neutral diagram themes with 50%–200% canvas zoom",
+      "Crisp vector .SVG download and retina 2× .PNG raster export",
+    ],
+    faqs: [
+      {
+        q: "Which Mermaid diagram types are supported?",
+        a: "Flowcharts, sequence diagrams, entity-relationship diagrams (ERDs), state diagrams, class diagrams, and subgraphs all render natively via Mermaid.js.",
+      },
+      {
+        q: "Can I embed exported diagrams directly in GitHub READMEs or slides?",
+        a: "Yes. Download crisp SVG for documentation and wikis, or export a 2× PNG with solid Light/Dark canvas backing for slide decks.",
+      },
+    ],
+  },
+  {
+    slug: "csv-viewer-converter",
+    name: "CSV Viewer, Cleaner & JSON/SQL Converter",
+    tagline: "Inspect, search, sort, clean, and deduplicate CSV/TSV files—then export to JSON, SQL INSERT statements, or clean CSV.",
+    description:
+      "Drop or paste CSV/TSV data with automatic delimiter detection, interactive sortable & searchable table view, one-click whitespace trimming & deduplication, and instant JSON / SQL / CSV exports.",
+    category: "Developer Tools",
+    icon: "Table2",
+    badge: "New",
+    accent: ["#059669", "#0d9488"],
+    keywords: [
+      "csv viewer online",
+      "csv to json converter",
+      "csv to sql insert",
+      "csv cleaner deduplicate",
+      "tsv viewer",
+    ],
+    intro: [
+      "CSV Viewer, Cleaner & JSON/SQL Converter makes inspecting messy spreadsheets and API exports effortless without opening heavy desktop software.",
+      "Auto-detect comma, tab, semicolon, or pipe delimiters, search and sort columns interactively, clean trailing spaces, drop empty or duplicate rows in one click, and export straight to typed JSON, SQL INSERT statements, or cleaned CSV.",
+    ],
+    features: [
+      "RFC-4180 CSV/TSV parser with auto-detected comma, tab, semicolon, and pipe delimiters",
+      "Searchable and click-to-sort interactive table preview",
+      "One-click cleanup toggles: Trim Whitespace, Remove Empty Rows, and Deduplicate Rows",
+      "Instant Copy & Download for JSON arrays, SQL INSERT statements, and cleaned CSV",
+    ],
+    faqs: [
+      {
+        q: "Does the parser handle quoted cells containing commas?",
+        a: "Yes. Standard RFC-4180 quoting (including commas inside double quotes and escaped \"\" quotes) is parsed accurately.",
+      },
+      {
+        q: "Can I customize the SQL table name for INSERT exports?",
+        a: "Yes. Set any SQL table name in the right-hand controls and every generated INSERT INTO statement updates immediately.",
+      },
+    ],
+  },
+  {
     slug: "images-to-pdf",
     name: "Images to PDF",
     tagline: "Combine multiple PNG, JPG, or WebP images into a single clean PDF locally in your browser.",
@@ -1422,6 +1612,81 @@ export const tools: Tool[] = [
       {
         q: "How do I get sharper text in exported pages?",
         a: "Increase the render scale to 2× HD before rendering or re-rendering the pages.",
+      },
+    ],
+  },
+  {
+    slug: "pdf-page-organizer",
+    name: "PDF Page Organizer (Rotate, Reorder & Delete)",
+    tagline: "Visually reorder, rotate 90°/180°/270°, or delete pages from any PDF completely locally in your browser.",
+    description:
+      "Inspect multi-page PDF thumbnails locally via PDF.js, move pages left or right, rotate individual or all pages, remove unwanted pages, and rebuild a clean PDF with pdf-lib.",
+    category: "PDF Tools",
+    icon: "Files",
+    badge: "New",
+    accent: ["#dc2626", "#ea580c"],
+    keywords: [
+      "organize pdf pages",
+      "rotate pdf online",
+      "reorder pdf pages",
+      "delete pdf pages",
+      "local pdf organizer",
+    ],
+    intro: [
+      "PDF Page Organizer renders local thumbnail previews of your PDF pages so you can rearrange slides, fix upside-down scans, or remove blank sheets in seconds.",
+      "Move pages left or right, rotate single pages or the entire document in 90° steps, reverse page order, and download a cleanly rebuilt PDF using pdf-lib—without uploading a single byte.",
+    ],
+    features: [
+      "Local page thumbnail previews rendered via PDF.js",
+      "Per-page Move Left, Move Right, Rotate +90°, and Delete buttons",
+      "Bulk Rotate All ±90°, Reverse Order, and Restore Original controls",
+      "100% browser-side PDF reconstruction via pdf-lib with zero uploads",
+    ],
+    faqs: [
+      {
+        q: "Does rotating or deleting pages reduce PDF text quality?",
+        a: "No. Pages are copied directly at the PDF object level using pdf-lib, preserving crisp vector text, links, and original image resolution.",
+      },
+      {
+        q: "Can I undo deletions before downloading?",
+        a: "Yes. Click Restore in the right-hand panel anytime to revert to the original page order and rotation.",
+      },
+    ],
+  },
+  {
+    slug: "pdf-watermark-page-numbers",
+    name: "PDF Watermark & Page Numbers",
+    tagline: "Stamp custom diagonal or tiled text watermarks and automatic page numbers across every PDF page locally.",
+    description:
+      "Add customizable text watermarks (diagonal, centered, or tiled) and automatic page numbers (Page 1 of N, 1 / N, or 1) to PDFs privately in your browser with live Page 1 preview.",
+    category: "PDF Tools",
+    icon: "Stamp",
+    badge: "New",
+    accent: ["#dc2626", "#f59e0b"],
+    keywords: [
+      "pdf watermark online",
+      "add page numbers to pdf",
+      "stamp confidential pdf",
+      "local pdf watermark",
+    ],
+    intro: [
+      "PDF Watermark & Page Numbers lets you brand drafts, mark confidential contracts, and paginate multi-page reports directly in your browser.",
+      "Preview your watermark angle, opacity, font size, color, and page number placement live over Page 1, then stamp every page cleanly with pdf-lib.",
+    ],
+    features: [
+      "Diagonal, Centered, and Tiled text watermarks with size, opacity, angle & color controls",
+      "Automatic page numbering in “Page 1 of N”, “1 / N”, or plain numeric formats",
+      "Bottom-Center, Bottom-Right, and Top-Right page number placement",
+      "Live Page 1 visual overlay preview and 100% private local PDF export",
+    ],
+    faqs: [
+      {
+        q: "Can I add only page numbers without a watermark (or vice versa)?",
+        a: "Yes. Both Text Watermark and Page Numbers have independent toggles so you can enable either one or both together.",
+      },
+      {
+        q: "Are my confidential PDFs uploaded to any server?",
+        a: "Never. Both the Page 1 preview and final PDF stamping happen entirely in browser memory.",
       },
     ],
   },
@@ -1582,6 +1847,120 @@ export const tools: Tool[] = [
       {
         q: "Why do character counts matter?",
         a: "Keeping titles around 50–60 characters and descriptions around 140–160 characters prevents awkward truncation on Google and social feeds.",
+      },
+    ],
+  },
+  {
+    slug: "digital-signature-pad",
+    name: "Digital Signature Pad",
+    tagline: "Draw smooth velocity-sensitive signatures or type cursive signatures and export transparent PNG or vector SVG.",
+    description:
+      "Sign documents cleanly using mouse, trackpad, or touch with smooth Bezier ink strokes, typed cursive fallback, auto-trim whitespace, and transparent PNG + vector SVG downloads.",
+    category: "Utility Tools",
+    icon: "Feather",
+    badge: "New",
+    accent: ["#0d9488", "#0284c7"],
+    keywords: [
+      "digital signature pad",
+      "online signature maker",
+      "draw signature png",
+      "transparent signature generator",
+      "svg signature",
+    ],
+    intro: [
+      "Digital Signature Pad captures smooth, velocity-sensitive strokes on mouse, stylus, or touchscreen—or turns your typed name into a clean calligraphic signature.",
+      "Customize ink color and stroke thickness, undo strokes anytime, auto-trim surrounding whitespace, and download a crisp transparent PNG or scalable SVG completely privately in your browser.",
+    ],
+    features: [
+      "Smooth quadratic Bezier drawing pad with natural velocity-sensitive pen taper",
+      "Typed signature mode with 4 calligraphic and editorial font styles",
+      "Custom ink colors, stroke width control, Undo, and Clear actions",
+      "Auto-trim whitespace with instant Transparent PNG (2×) and Vector SVG export",
+    ],
+    faqs: [
+      {
+        q: "Is my signature saved or uploaded to a server?",
+        a: "Never. Your strokes stay strictly in your browser canvas and are wiped as soon as you clear or close the tab.",
+      },
+      {
+        q: "Will the PNG export have a transparent background?",
+        a: "Yes. PNG exports are rendered with full alpha transparency and optional tight auto-trimming so you can drop them straight onto PDFs or docs.",
+      },
+    ],
+  },
+  {
+    slug: "invoice-generator",
+    name: "Invoice Generator (Instant PDF)",
+    tagline: "Build clean client invoices with your logo, multi-currency totals, tax/discount, and instant watermark-free PDF export.",
+    description:
+      "Free browser-native invoice maker supporting company logo uploads, dynamic line items, tax & discount calculations, PKR/USD/EUR/GBP/AED currencies, live A4 preview, and one-click PDF download.",
+    category: "Utility Tools",
+    icon: "Receipt",
+    badge: "New",
+    accent: ["#ea580c", "#f97316"],
+    keywords: [
+      "invoice generator",
+      "free pdf invoice maker",
+      "freelance invoice template",
+      "pkr invoice generator",
+      "online invoice builder",
+    ],
+    intro: [
+      "Invoice Generator (Instant PDF) helps freelancers, agencies, and small businesses produce crisp A4 client invoices in seconds—with zero sign-ups and zero watermarks.",
+      "Upload your logo, fill in sender and client details, add unlimited line items, configure tax or discount percentages in PKR, USD, EUR, GBP, or AED, and download a print-ready PDF directly from your browser.",
+    ],
+    features: [
+      "Live A4 invoice preview with optional company logo upload",
+      "Dynamic line items with automatic subtotal, discount %, tax %, and grand total",
+      "Multi-currency formatting for PKR, USD, EUR, GBP, and AED",
+      "Instant client-side PDF download powered by jsPDF with zero watermarks",
+    ],
+    faqs: [
+      {
+        q: "Are there any watermarks or limits on exported PDFs?",
+        a: "No. Every invoice exports as a clean, unbranded A4 PDF with no watermarks or account requirement.",
+      },
+      {
+        q: "Is my client billing information stored anywhere?",
+        a: "No. Invoice generation runs 100% locally in your browser using jsPDF, so financial details never touch a server.",
+      },
+    ],
+  },
+  {
+    slug: "unit-converter",
+    name: "CSS & Universal Unit Converter",
+    tagline: "Convert CSS units (px, rem, em, vw, vh, pt), digital storage, length, weight, and temperature with click-to-copy cards.",
+    description:
+      "All-in-one instant unit conversion grid for web developers and everyday tasks: CSS units with custom root font & viewport settings, digital storage, length, weight, and temperature.",
+    category: "Utility Tools",
+    icon: "Ruler",
+    badge: "New",
+    accent: ["#2563eb", "#0d9488"],
+    keywords: [
+      "px to rem converter",
+      "css unit converter",
+      "vw vh converter",
+      "mb to gb converter",
+      "unit converter online",
+    ],
+    intro: [
+      "CSS & Universal Unit Converter computes every unit in a category simultaneously so you never have to run conversions one pair at a time.",
+      "Configure custom root font size, parent font size, and viewport dimensions (Mobile, Laptop, 1080p) for exact px/rem/em/vw/vh/pt math, or switch tabs for Digital Storage, Length, Weight, and Temperature.",
+    ],
+    features: [
+      "CSS Units tab (px, rem, em, %, vw, vh, pt) with custom root/parent font & viewport presets",
+      "Digital Storage (Bits, Bytes, KB, MB, GB, TB), Length, Weight, and Temperature tabs",
+      "Simultaneous all-units conversion grid showing every target value at once",
+      "One-click copy on every converted unit card",
+    ],
+    faqs: [
+      {
+        q: "How are rem and vw values calculated?",
+        a: "rem divides pixels by your configured Root Font Size (default 16px), while vw and vh scale against your chosen Viewport Width and Height (default 1440×900).",
+      },
+      {
+        q: "Does Digital Storage use binary (1024) units?",
+        a: "Yes. KB, MB, GB, and TB scale by powers of 1024 (1 KB = 1024 Bytes, 1 Byte = 8 Bits), matching operating system and RAM sizes.",
       },
     ],
   },
@@ -2084,6 +2463,45 @@ export const tools: Tool[] = [
       {
         q: "Can I test Dart logic before adding it to a Flutter app?",
         a: "Yes. Any pure Dart logic, models, parsers, and algorithms run cleanly right here.",
+      },
+    ],
+  },
+  {
+    slug: "dsa-algorithm-visualizer",
+    name: "DSA & Sorting Algorithm Visualizer",
+    tagline: "Step through Bubble, Selection, Insertion, Merge, Quick Sort, and Binary Search with animated bars and Big-O stats.",
+    description:
+      "Interactive data structures and algorithms visualizer with play/pause/step timeline controls, live comparisons & swaps counters, plain-English narration, and Big-O complexity tables.",
+    category: "Online Compilers",
+    icon: "BarChart3",
+    badge: "New",
+    accent: ["#ea580c", "#f59e0b"],
+    keywords: [
+      "sorting visualizer",
+      "dsa visualizer",
+      "algorithm visualizer",
+      "quick sort animation",
+      "merge sort visualizer",
+      "binary search visualizer",
+    ],
+    intro: [
+      "DSA & Sorting Algorithm Visualizer lets you watch Bubble Sort, Selection Sort, Insertion Sort, Merge Sort, Quick Sort, and Binary Search unfold step by step with color-coded bars and plain-English explanations.",
+      "Scrub backward or forward through every recorded step, test Random, Nearly Sorted, and Reversed datasets, adjust speed and array size, and inspect exact Best, Average, Worst, and Space Big-O complexities.",
+    ],
+    features: [
+      "6 classic algorithms: Bubble, Selection, Insertion, Merge, Quick Sort & Binary Search",
+      "Play, Pause, Step Backward/Forward, Replay, and full timeline scrubber",
+      "Live Comparisons and Swaps/Writes counters with plain-English step narration",
+      "Random, Nearly Sorted, and Reversed array presets plus Big-O complexity reference",
+    ],
+    faqs: [
+      {
+        q: "Can I step backward to inspect a tricky swap or partition?",
+        a: "Yes. All algorithm steps are pre-recorded cleanly so you can scrub or step backward and forward with zero lag.",
+      },
+      {
+        q: "How does Binary Search handle unsorted arrays?",
+        a: "When you pick Binary Search, the visualizer automatically sorts the active array and highlights the shrinking [low..high] search interval.",
       },
     ],
   },
