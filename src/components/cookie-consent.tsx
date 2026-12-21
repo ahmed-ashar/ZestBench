@@ -58,6 +58,7 @@ export function CookieConsent() {
     } catch {
       /* storage is optional */
     }
+    window.dispatchEvent(new CustomEvent("fb:cookie-consent-updated", { detail: consent }));
     setPreferences(nextPreferences);
     setAnalytics(nextAnalytics);
     setVisible(false);

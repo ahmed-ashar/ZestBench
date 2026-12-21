@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { CookieConsent } from "@/components/cookie-consent";
+import { GoogleAnalytics } from "@/components/google-analytics";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ToastProvider } from "@/components/ui";
@@ -9,6 +10,10 @@ import "./globals.css";
 
 const title = `${SITE_NAME} — ${tools.length} Free Online Compilers, CSS, PDF, Dev & Image Tools`;
 const description = `${tools.length} free browser-ready tools: 18 online compilers (Python, C, C++, Java, JavaScript, SQL, HTML) with step-by-step Code Visualizer, CSS generators, JSON/JWT/Regex dev utilities, PDF merger & splitter, QR code generator, and private image editors.`;
+const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_ID?.trim();
+const GSC_VERIFICATION =
+  process.env.NEXT_PUBLIC_GSC_VERIFICATION?.trim() ||
+  "Rdf21GGYAaNy06zLeojv86c24ErPfp0R_WqfoxArJAY";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -67,6 +72,9 @@ export const metadata: Metadata = {
     follow: true,
     googleBot: { index: true, follow: true, "max-image-preview": "large" },
   },
+  verification: {
+    google: GSC_VERIFICATION,
+  },
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     shortcut: "/icon.svg",
@@ -113,6 +121,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </div>
           <CookieConsent />
         </ToastProvider>
+        <GoogleAnalytics gaId={GA_MEASUREMENT_ID} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
