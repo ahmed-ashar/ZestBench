@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { executeCompilerCode } from "@/lib/code-executor";
 import { CODE_COMPILERS } from "@/lib/compilers";
 import type { TraceStep, TraceValue, VisualizeResponse } from "@/lib/visualizer-types";
 
@@ -14,89 +15,13 @@ async function executeCode(
 ): Promise<{ stdout: string; stderr: string; compileOutput: string; engine: string }> {
   const spec = CODE_COMPILERS[slug];
   if (!spec) throw new Error("Unsupported language");
-
-  if (spec.judge0Id) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 16_000);
-    try {
-      const res = await fetch(
-        "https://ce.judge0.com/submissions?base64_encoded=false&wait=true",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            language_id: spec.judge0Id,
-            source_code: code,
-            stdin,
-          }),
-          signal: controller.signal,
-          cache: "no-store",
-        },
-      );
-      if (res.ok) {
-        const data = (await res.json()) as {
-          stdout?: string | null;
-          stderr?: string | null;
-          compile_output?: string | null;
-          message?: string | null;
-        };
-        return {
-          stdout: data.stdout ?? "",
-          stderr: [data.stderr, data.message].filter(Boolean).join("\n"),
-          compileOutput: data.compile_output ?? "",
-          engine: "Judge0 CE",
-        };
-      }
-    } catch {
-      // fall through to Wandbox
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  if (spec.wandboxCompiler) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 18_000);
-      try {
-        const res = await fetch("https://wandbox.org/api/compile.json", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            compiler: spec.wandboxCompiler,
-            code,
-            stdin,
-          }),
-          signal: controller.signal,
-          cache: "no-store",
-        });
-        if (res.ok) {
-          const data = (await res.json()) as {
-            status?: string;
-            program_output?: string;
-            program_error?: string;
-            compiler_output?: string;
-            compiler_error?: string;
-          };
-          const errText = `${data.program_error ?? ""} ${data.compiler_error ?? ""}`;
-          if (attempt === 0 && (data.status === "126" || /crun:|catatonit:/i.test(errText))) {
-            await new Promise((r) => setTimeout(r, 450));
-            continue;
-          }
-          return {
-            stdout: data.program_output ?? "",
-            stderr: data.program_error ?? "",
-            compileOutput: [data.compiler_error, data.compiler_output].filter(Boolean).join("\n"),
-            engine: "Wandbox",
-          };
-        }
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-  }
-
-  throw new Error("Execution service temporarily unavailable. Please retry.");
+  const result = await executeCompilerCode(spec, code, stdin);
+  return {
+    stdout: result.stdout,
+    stderr: result.stderr,
+    compileOutput: result.compileOutput,
+    engine: result.engine,
+  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -491,6 +416,68 @@ function buildProbe(lineNo: number, funcName: string, vars: InstrumentedVar[], l
   return `System.err.println("${STEP_MARKER}" + ${lineNo} + "|${funcName}|" + ${parts});`;
 }
 
+function parseFunctionParams(
+  paramList: string,
+  lang: "c" | "cpp" | "java",
+  depth: number,
+): InstrumentedVar[] {
+  const trimmedList = paramList.trim();
+  if (!trimmedList || trimmedList === "void") return [];
+
+  const parts: string[] = [];
+  let nest = 0;
+  let cur = "";
+  for (const ch of trimmedList) {
+    if (ch === "<" || ch === "(" || ch === "[") nest++;
+    else if (ch === ">" || ch === ")" || ch === "]") nest = Math.max(0, nest - 1);
+    if (ch === "," && nest === 0) {
+      parts.push(cur);
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  parts.push(cur);
+
+  const vars: InstrumentedVar[] = [];
+  const qualRe = /^(?:(?:const|volatile|register|final)\s+)+/;
+  for (const rawPart of parts) {
+    let p = rawPart.split("=")[0].trim();
+    if (!p || p.includes("*") || p.includes("[") || p.includes("...")) continue;
+    let prev = "";
+    while (p !== prev) {
+      prev = p;
+      p = p.replace(qualRe, "");
+    }
+
+    const vecMatch = p.match(
+      /^(?:std::)?vector\s*<\s*([A-Za-z_]\w*)\s*>\s*(?:&\s*)?([A-Za-z_]\w*)$/,
+    );
+    if (vecMatch) {
+      const elem = vecMatch[1];
+      if (
+        lang === "cpp" &&
+        ["int", "long", "short", "double", "float", "char", "bool", "size_t"].includes(elem)
+      ) {
+        vars.push({ name: vecMatch[2], type: `std::vector<${elem}>`, depth, ready: true });
+      }
+      continue;
+    }
+
+    const scalarMatch = p.match(
+      /^((?:unsigned\s+(?:long\s+long|long|short|int|char)|signed\s+(?:long\s+long|long|short|int|char)|long\s+long(?:\s+int)?|long\s+int|long|short\s+int|short|int|double|float|char|bool|size_t|string|std::string|String|boolean|byte))\s*(?:&\s*)?([A-Za-z_]\w*)$/,
+    );
+    if (!scalarMatch) continue;
+    const baseType = scalarMatch[1].replace(/\s+/g, " ");
+    const name = scalarMatch[2];
+    if (lang === "java" && ["size_t", "std::string", "string", "bool"].includes(baseType)) continue;
+    if (lang === "c" && ["string", "std::string", "String", "boolean", "byte"].includes(baseType)) continue;
+    if (lang !== "java" && ["String", "boolean", "byte"].includes(baseType)) continue;
+    vars.push({ name, type: baseType, depth, ready: true });
+  }
+  return vars;
+}
+
 function instrumentCStyle(
   code: string,
   lang: "c" | "cpp" | "java",
@@ -509,7 +496,7 @@ function instrumentCStyle(
 
   const commentState = { inBlock: false };
   let braceDepth = 0;
-  let pendingFunc: { name: string } | null = null;
+  let pendingFunc: { name: string; params: string } | null = null;
   let injected = 0;
   const funcStack: Array<{ name: string; baseDepth: number; vars: InstrumentedVar[] }> = [];
   let skipNextStatement = false;
@@ -529,7 +516,7 @@ function instrumentCStyle(
     if (!pendingFunc && trimmed) {
       const same = trimmed.match(sameLineHeaderRe);
       if (same && isValidFuncPrefix(same[1], same[2])) {
-        pendingFunc = { name: same[2] };
+        pendingFunc = { name: same[2], params: same[3] ?? "" };
         headerFound = true;
       } else {
         const noBrace = trimmed.match(noBraceHeaderRe);
@@ -544,7 +531,7 @@ function instrumentCStyle(
             break;
           }
           if (j < lines.length && lines[j].trim().startsWith("{")) {
-            pendingFunc = { name: noBrace[2] };
+            pendingFunc = { name: noBrace[2], params: noBrace[3] ?? "" };
             headerFound = true;
           }
         }
@@ -555,7 +542,11 @@ function instrumentCStyle(
     const closes = (stripped.match(/\}/g) ?? []).length;
 
     if (pendingFunc && opens > 0) {
-      funcStack.push({ name: pendingFunc.name, baseDepth: braceDepth, vars: [] });
+      funcStack.push({
+        name: pendingFunc.name,
+        baseDepth: braceDepth,
+        vars: parseFunctionParams(pendingFunc.params, lang, braceDepth + 1),
+      });
       pendingFunc = null;
     }
 
@@ -869,9 +860,12 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Visualizer execution failed." },
-      { status: 502 },
-    );
+    const rawMsg = err instanceof Error ? err.message : "Visualizer execution failed.";
+    const friendly =
+      err instanceof Error &&
+      (err.name === "AbortError" || err.name === "TimeoutError" || /aborted/i.test(rawMsg))
+        ? "Execution timed out while contacting the compiler service. Please retry."
+        : rawMsg;
+    return NextResponse.json({ error: friendly }, { status: 502 });
   }
 }

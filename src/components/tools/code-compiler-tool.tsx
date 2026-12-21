@@ -1,13 +1,6 @@
 "use client";
 
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Copy,
-  Cpu,
-  Download,
-  Eraser,
   Eye,
   History,
   Maximize2,
@@ -15,17 +8,23 @@ import {
   Play,
   RotateCcw,
   Share2,
-  Terminal,
   Upload,
-  XCircle,
+  Download,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CodeVisualizerPanel } from "@/components/tools/code-visualizer-panel";
 import { CompilerSwitcherBar } from "@/components/tools/compiler-nav";
+import {
+  CompilerTerminal,
+  type TerminalEntry,
+  type TerminalEntryInput,
+  type TerminalInputSession,
+} from "@/components/tools/compiler-terminal";
 import { CopyButton, Segmented, Spinner, useToast } from "@/components/ui";
 import { buildShareUrl, readShareFromHash } from "@/lib/code-share";
 import { getCompilerBySlug } from "@/lib/compilers";
 import { visualizeJavaScript } from "@/lib/js-visualizer";
+import { analyzeStdinNeeds, getShellCommand } from "@/lib/terminal-stdin";
 import { cn, copyText, downloadText } from "@/lib/utils";
 import { VISUALIZABLE_SLUGS, type VisualizeResponse } from "@/lib/visualizer-types";
 
@@ -56,16 +55,6 @@ function formatArg(arg: unknown): string {
   } catch {
     return String(arg);
   }
-}
-
-/** Heuristic: does this snippet read from standard input when it runs? */
-function readsFromStdin(source: string): boolean {
-  const cleaned = source
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/\/\/[^\n]*/g, " ");
-  return /\b(cin|scanf|scanf_s|getline|getchar|fgets|gets|readLine|ReadLine|Scanner|readln|read_line)\b|(?:^|[^A-Za-z0-9_])(?:input|prompt)\s*\(/.test(
-    cleaned,
-  );
 }
 
 async function runBrowserJs(code: string): Promise<RunOutput> {
@@ -119,11 +108,14 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const spec = getCompilerBySlug(slug);
   const toast = useToast();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const stdinRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const nextEntryIdRef = useRef(1);
 
   const [code, setCode] = useState(spec?.examples[0]?.code ?? "");
-  const [stdin, setStdin] = useState(spec?.examples[0]?.stdin ?? "");
+  // presetStdin is populated from examples / shared links; cleared when user chooses interactive prompting
+  const [presetStdin, setPresetStdin] = useState(spec?.examples[0]?.stdin ?? "");
+  // lastStdin remembers the most recent stdin used (for Share links and Visualize)
+  const [lastStdin, setLastStdin] = useState(spec?.examples[0]?.stdin ?? "");
   const [activeExample, setActiveExample] = useState(0);
   const [fontSize, setFontSize] = useState<number>(13);
   const [editorDark, setEditorDark] = useState(true);
@@ -132,28 +124,42 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const [visualizing, setVisualizing] = useState(false);
   const [output, setOutput] = useState<RunOutput | null>(null);
   const [trace, setTrace] = useState<VisualizeResponse | null>(null);
-  const [networkError, setNetworkError] = useState<string | null>(null);
+  const [entries, setEntries] = useState<TerminalEntry[]>([]);
+  const [inputSession, setInputSession] = useState<TerminalInputSession | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
   const canVisualize = spec ? VISUALIZABLE_SLUGS.has(spec.slug) : false;
-  const needsStdin = useMemo(() => readsFromStdin(code), [code]);
+  const stdinAnalysis = useMemo(() => analyzeStdinNeeds(code), [code]);
+
+  const appendEntries = useCallback((items: TerminalEntryInput[]) => {
+    setEntries((prev) => {
+      const stamped: TerminalEntry[] = items.map((item) => ({
+        ...item,
+        id: nextEntryIdRef.current++,
+      }));
+      const combined = [...prev, ...stamped];
+      return combined.length > 160 ? combined.slice(-160) : combined;
+    });
+  }, []);
 
   // Load shared link OR localStorage draft on mount / slug change
   useEffect(() => {
     if (!spec) return;
     setOutput(null);
     setTrace(null);
-    setNetworkError(null);
+    setEntries([]);
+    setInputSession(null);
     setHistory([]);
     setShowHistory(false);
 
     const shared = readShareFromHash();
     if (shared && typeof shared.code === "string") {
       setCode(shared.code);
-      setStdin(shared.stdin ?? "");
+      setPresetStdin(shared.stdin ?? "");
+      setLastStdin(shared.stdin ?? "");
       setActiveExample(-1);
       setHydrated(true);
       return;
@@ -165,7 +171,8 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         const parsed = JSON.parse(saved) as { code?: string; stdin?: string };
         if (typeof parsed.code === "string" && parsed.code.trim()) {
           setCode(parsed.code);
-          setStdin(parsed.stdin ?? "");
+          setPresetStdin(parsed.stdin ?? "");
+          setLastStdin(parsed.stdin ?? "");
           setActiveExample(-1);
           setHydrated(true);
           return;
@@ -175,8 +182,10 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       // ignore storage failures
     }
 
+    const starterStdin = spec.examples[0]?.stdin ?? "";
     setCode(spec.examples[0]?.code ?? "");
-    setStdin(spec.examples[0]?.stdin ?? "");
+    setPresetStdin(starterStdin);
+    setLastStdin(starterStdin);
     setActiveExample(0);
     setHydrated(true);
   }, [spec]);
@@ -188,24 +197,24 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       try {
         window.localStorage.setItem(
           `zb:compiler:${spec.slug}`,
-          JSON.stringify({ code, stdin }),
+          JSON.stringify({ code, stdin: presetStdin }),
         );
       } catch {
         // ignore quota errors
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [spec, hydrated, code, stdin]);
+  }, [spec, hydrated, code, presetStdin]);
 
-  // Escape exits fullscreen
+  // Escape exits fullscreen (unless an inline terminal input session is handling Esc)
   useEffect(() => {
     if (!fullscreen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setFullscreen(false);
+      if (e.key === "Escape" && !inputSession) setFullscreen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [fullscreen]);
+  }, [fullscreen, inputSession]);
 
   const lineNumbers = useMemo(() => {
     const count = Math.max(1, code.split("\n").length);
@@ -224,81 +233,417 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     ]);
   }, []);
 
+  const executeRun = useCallback(
+    async (
+      effectiveStdin: string,
+      opts?: { skipCommandHeader?: boolean; echoStdin?: boolean; commandLabel?: string },
+    ) => {
+      if (!spec || running || visualizing) return;
+      setRunning(true);
+      setTrace(null);
+      setInputSession(null);
+      setLastStdin(effectiveStdin);
+
+      const promptTag = `zestbench@${spec.id}`;
+      const cmdText = opts?.commandLabel || getShellCommand(spec, jsRuntime);
+
+      const preItems: TerminalEntryInput[] = [];
+      if (!opts?.skipCommandHeader) {
+        preItems.push({ kind: "command", promptTag, text: cmdText });
+      }
+      if (opts?.echoStdin && effectiveStdin.trim()) {
+        for (const ln of effectiveStdin.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n")) {
+          preItems.push({ kind: "stdin", label: "stdin › ", text: ln });
+        }
+      }
+      if (preItems.length > 0) appendEntries(preItems);
+
+      try {
+        let result: RunOutput;
+        if (spec.supportsBrowserSandbox && jsRuntime === "browser") {
+          result = await runBrowserJs(code);
+        } else {
+          const res = await fetch("/api/compile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ slug: spec.slug, code, stdin: effectiveStdin }),
+          });
+          const data = (await res.json()) as RunOutput & { error?: string };
+          if (!res.ok) {
+            appendEntries([
+              {
+                kind: "error",
+                title: "Execution Error",
+                text: data.error || `Execution error (HTTP ${res.status})`,
+              },
+            ]);
+            return;
+          }
+          result = data;
+        }
+
+        setOutput(result);
+        pushHistory(code, effectiveStdin, result);
+
+        const postItems: TerminalEntryInput[] = [];
+        if (result.compileOutput) {
+          postItems.push({ kind: "compile", text: result.compileOutput });
+        }
+        if (result.stdout) {
+          postItems.push({ kind: "stdout", text: result.stdout });
+        }
+        if (result.stderr) {
+          postItems.push({ kind: "stderr", text: result.stderr });
+        }
+        if (!result.stdout && !result.stderr && !result.compileOutput) {
+          postItems.push({
+            kind: "system",
+            text: "(program exited cleanly with no stdout output)",
+          });
+        }
+        const timePart = typeof result.timeMs === "number" ? ` · ${result.timeMs} ms` : "";
+        postItems.push({
+          kind: "meta",
+          ok: result.exitCode === 0,
+          text: `[${result.status}${timePart} · ${result.engine}]`,
+        });
+        appendEntries(postItems);
+      } catch (err) {
+        appendEntries([
+          {
+            kind: "error",
+            title: "Execution Error",
+            text: err instanceof Error ? err.message : "Network error while executing code.",
+          },
+        ]);
+      } finally {
+        setRunning(false);
+      }
+    },
+    [spec, running, visualizing, jsRuntime, code, pushHistory, appendEntries],
+  );
+
+  const startInteractiveInput = useCallback(
+    (forceMultiLine = false) => {
+      if (!spec || running || visualizing) return;
+      const cmdText = getShellCommand(spec, jsRuntime);
+      setTrace(null);
+      appendEntries([{ kind: "command", promptTag: `zestbench@${spec.id}`, text: cmdText }]);
+      setInputSession({
+        command: cmdText,
+        collectedLines: [],
+        expectedLines: forceMultiLine ? 1 : Math.max(1, stdinAnalysis.expectedLines),
+        insideLoop: forceMultiLine ? true : stdinAnalysis.insideLoop,
+        prompts: forceMultiLine ? [] : stdinAnalysis.prompts,
+      });
+    },
+    [spec, running, visualizing, jsRuntime, stdinAnalysis, appendEntries],
+  );
+
   const handleRun = useCallback(async () => {
     if (!spec || running || visualizing) return;
-    setRunning(true);
-    setNetworkError(null);
-    setTrace(null);
-
-    if (needsStdin && !stdin.trim()) {
-      stdinRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      stdinRef.current?.focus();
-      toast("This program reads input — type your values in the STDIN box");
+    if (stdinAnalysis.readsStdin && !presetStdin.trim()) {
+      startInteractiveInput(false);
+      return;
     }
+    await executeRun(presetStdin, { echoStdin: Boolean(presetStdin.trim()) });
+  }, [spec, running, visualizing, stdinAnalysis.readsStdin, presetStdin, startInteractiveInput, executeRun]);
 
-    try {
-      if (spec.supportsBrowserSandbox && jsRuntime === "browser") {
-        const res = await runBrowserJs(code);
-        setOutput(res);
-        pushHistory(code, stdin, res);
+  const handleSubmitInputLine = useCallback((line: string) => {
+    setInputSession((prev) => {
+      if (!prev) return null;
+      const idx = prev.collectedLines.length;
+      const detected = prev.prompts[idx];
+      const label = detected
+        ? detected.endsWith(":")
+          ? `${detected} `
+          : `${detected}: `
+        : `stdin[${idx + 1}] › `;
+      appendEntries([{ kind: "stdin", label, text: line }]);
+      return {
+        ...prev,
+        collectedLines: [...prev.collectedLines, line],
+      };
+    });
+  }, [appendEntries]);
+
+  const handleFinishInputSession = useCallback(
+    (currentDraft: string) => {
+      if (!inputSession) return;
+      const includeDraft = currentDraft.length > 0 || inputSession.collectedLines.length === 0;
+      const allLines = includeDraft
+        ? [...inputSession.collectedLines, currentDraft]
+        : [...inputSession.collectedLines];
+
+      if (includeDraft) {
+        const idx = inputSession.collectedLines.length;
+        const detected = inputSession.prompts[idx];
+        const label = detected
+          ? detected.endsWith(":")
+            ? `${detected} `
+            : `${detected}: `
+          : "stdin › ";
+        appendEntries([{ kind: "stdin", label, text: currentDraft || "(empty)" }]);
+      }
+
+      const finalStdin = allLines.join("\n") + (allLines.length > 0 ? "\n" : "");
+      setInputSession(null);
+      void executeRun(finalStdin, { skipCommandHeader: true });
+    },
+    [inputSession, appendEntries, executeRun],
+  );
+
+  const handleCancelInputSession = useCallback(() => {
+    setInputSession(null);
+    appendEntries([{ kind: "meta", ok: false, text: "^C (input cancelled)" }]);
+  }, [appendEntries]);
+
+  const handleVisualize = useCallback(
+    async (overrideStdin?: string) => {
+      if (!spec || !canVisualize || visualizing || running) return;
+      setVisualizing(true);
+      setInputSession(null);
+      const effectiveStdin = overrideStdin ?? (presetStdin || lastStdin);
+
+      try {
+        if (spec.slug === "javascript-online-compiler") {
+          const jsTrace = await visualizeJavaScript(code);
+          setTrace(jsTrace);
+          return;
+        }
+
+        const res = await fetch("/api/visualize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ slug: spec.slug, code, stdin: effectiveStdin }),
+        });
+
+        const data = (await res.json()) as VisualizeResponse;
+        if (!res.ok) {
+          appendEntries([
+            {
+              kind: "error",
+              title: "Visualizer Error",
+              text: data.error || `Visualizer error (HTTP ${res.status})`,
+            },
+          ]);
+          return;
+        }
+        setTrace(data);
+      } catch (err) {
+        appendEntries([
+          {
+            kind: "error",
+            title: "Visualizer Error",
+            text:
+              err instanceof Error ? err.message : "Network error while building execution trace.",
+          },
+        ]);
+      } finally {
+        setVisualizing(false);
+      }
+    },
+    [spec, canVisualize, visualizing, running, code, presetStdin, lastStdin, appendEntries],
+  );
+
+  const selectExample = useCallback(
+    (index: number) => {
+      if (!spec) return;
+      const ex = spec.examples[index];
+      if (!ex) return;
+      setActiveExample(index);
+      setCode(ex.code);
+      setPresetStdin(ex.stdin ?? "");
+      setLastStdin(ex.stdin ?? "");
+      setOutput(null);
+      setTrace(null);
+      setInputSession(null);
+      try {
+        window.localStorage.removeItem(`zb:compiler:${spec.slug}`);
+      } catch {
+        // ignore
+      }
+    },
+    [spec],
+  );
+
+  const handleShellCommand = useCallback(
+    (rawCmd: string) => {
+      if (!spec) return;
+      const cmd = rawCmd.trim();
+      if (!cmd) return;
+      const promptTag = `zestbench@${spec.id}`;
+      const lower = cmd.toLowerCase();
+
+      if (lower === "clear" || lower === "cls") {
+        setEntries([]);
+        setOutput(null);
         return;
       }
 
-      const res = await fetch("/api/compile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: spec.slug, code, stdin }),
-      });
-
-      const data = (await res.json()) as RunOutput & { error?: string };
-      if (!res.ok) {
-        setNetworkError(data.error || `Execution error (HTTP ${res.status})`);
-        return;
-      }
-      setOutput(data);
-      pushHistory(code, stdin, data);
-    } catch (err) {
-      setNetworkError(err instanceof Error ? err.message : "Network error while executing code.");
-    } finally {
-      setRunning(false);
-    }
-  }, [spec, running, visualizing, jsRuntime, code, stdin, pushHistory, needsStdin, toast]);
-
-  const handleVisualize = useCallback(async () => {
-    if (!spec || !canVisualize || visualizing || running) return;
-    setVisualizing(true);
-    setNetworkError(null);
-
-    try {
-      if (spec.slug === "javascript-online-compiler") {
-        const jsTrace = await visualizeJavaScript(code);
-        setTrace(jsTrace);
+      // Support piped echo input: echo "Ayesha\n2026" | ./main  OR  echo 12 30 | run
+      const pipeMatch = cmd.match(/^echo\s+(.+?)\s*\|\s*(.+)$/);
+      if (pipeMatch) {
+        let piped = pipeMatch[1].trim();
+        if (
+          (piped.startsWith('"') && piped.endsWith('"')) ||
+          (piped.startsWith("'") && piped.endsWith("'"))
+        ) {
+          piped = piped.slice(1, -1);
+        }
+        piped = piped.replace(/\\n/g, "\n").replace(/\\t/g, "\t");
+        void executeRun(`${piped}\n`, { commandLabel: cmd, echoStdin: true });
         return;
       }
 
-      const res = await fetch("/api/visualize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: spec.slug, code, stdin }),
-      });
-
-      const data = (await res.json()) as VisualizeResponse;
-      if (!res.ok) {
-        setNetworkError(data.error || `Visualizer error (HTTP ${res.status})`);
+      // `run <inline input>` runs immediately with that input
+      const runWithArg = cmd.match(/^run\s+(.+)$/i);
+      if (runWithArg) {
+        const inlineIn = runWithArg[1].replace(/\\n/g, "\n") + "\n";
+        void executeRun(inlineIn, { commandLabel: cmd, echoStdin: true });
         return;
       }
-      setTrace(data);
-    } catch (err) {
-      setNetworkError(
-        err instanceof Error ? err.message : "Network error while building execution trace.",
-      );
-    } finally {
-      setVisualizing(false);
-    }
-  }, [spec, canVisualize, visualizing, running, code, stdin]);
+
+      if (
+        lower === "run" ||
+        lower === "./main" ||
+        lower === "./a.out" ||
+        /^(g\+\+|gcc|python3?|node|tsx|javac|java|go\s+run|rustc|php|ruby|swift|kotlinc|scala|dart|dotnet|rscript)\b/i.test(
+          cmd,
+        )
+      ) {
+        if (lower.includes("--version") || lower === "version") {
+          appendEntries([
+            { kind: "command", promptTag, text: cmd },
+            { kind: "system", text: `${spec.name} · ${spec.version} (${spec.filename})` },
+          ]);
+          return;
+        }
+        void handleRun();
+        return;
+      }
+
+      if (lower === "input" || lower === "stdin") {
+        startInteractiveInput(true);
+        return;
+      }
+
+      if (lower === "visualize" || lower === "trace" || lower === "debug") {
+        appendEntries([{ kind: "command", promptTag, text: cmd }]);
+        if (!canVisualize) {
+          appendEntries([
+            {
+              kind: "system",
+              text: "Step-by-step visualizer is available for Python, JavaScript, C, C++, Java, and Ruby.",
+            },
+          ]);
+          return;
+        }
+        void handleVisualize();
+        return;
+      }
+
+      if (lower === "help" || lower === "?") {
+        appendEntries([
+          { kind: "command", promptTag, text: cmd },
+          {
+            kind: "system",
+            text: [
+              "Available terminal commands:",
+              `  run                      Compile & run ${spec.filename}`,
+              '  run <values>             Run with inline stdin (e.g. run 12 30)',
+              '  echo "a\\nb" | ./main     Pipe multi-line stdin directly into program',
+              "  input                    Type multi-line stdin interactively, then run",
+              ...(canVisualize ? ["  visualize                Launch step-by-step execution tracer"] : []),
+              `  cat                      Print ${spec.filename} with line numbers`,
+              "  ls / wc / version        Inspect workspace file & runtime info",
+              "  reset                    Restore starter code",
+              "  clear                    Clear terminal screen (or Ctrl+L)",
+            ].join("\n"),
+          },
+        ]);
+        return;
+      }
+
+      if (lower === "ls" || lower === "dir") {
+        const bytes = new Blob([code]).size;
+        const lineCount = code.split("\n").length;
+        appendEntries([
+          { kind: "command", promptTag, text: cmd },
+          {
+            kind: "system",
+            text: `${spec.filename}    (${lineCount} lines, ${bytes} bytes)`,
+          },
+        ]);
+        return;
+      }
+
+      if (lower === "cat" || lower.startsWith("cat ")) {
+        const numbered = code
+          .split("\n")
+          .map((l, idx) => `${String(idx + 1).padStart(3, " ")} | ${l}`)
+          .join("\n");
+        appendEntries([
+          { kind: "command", promptTag, text: cmd },
+          { kind: "system", text: numbered },
+        ]);
+        return;
+      }
+
+      if (lower === "wc" || lower.startsWith("wc ")) {
+        const lineCount = code.split("\n").length;
+        const wordCount = code.trim() ? code.trim().split(/\s+/).length : 0;
+        const byteCount = new Blob([code]).size;
+        appendEntries([
+          { kind: "command", promptTag, text: cmd },
+          {
+            kind: "system",
+            text: `  ${lineCount} lines   ${wordCount} words   ${byteCount} bytes   ${spec.filename}`,
+          },
+        ]);
+        return;
+      }
+
+      if (lower === "version") {
+        appendEntries([
+          { kind: "command", promptTag, text: cmd },
+          { kind: "system", text: `${spec.name} · ${spec.version}` },
+        ]);
+        return;
+      }
+
+      if (lower === "reset") {
+        selectExample(0);
+        appendEntries([
+          { kind: "command", promptTag, text: cmd },
+          { kind: "system", text: `Restored starter template for ${spec.filename}.` },
+        ]);
+        return;
+      }
+
+      appendEntries([
+        { kind: "command", promptTag, text: cmd },
+        {
+          kind: "system",
+          text: `zestbench: command not found: ${cmd.split(/\s+/)[0]} — type "help" to see commands.`,
+        },
+      ]);
+    },
+    [
+      spec,
+      code,
+      canVisualize,
+      appendEntries,
+      executeRun,
+      handleRun,
+      startInteractiveInput,
+      handleVisualize,
+      selectExample,
+    ],
+  );
 
   const handleShare = async () => {
-    const shareUrl = buildShareUrl({ code, stdin });
+    const shareUrl = buildShareUrl({ code, stdin: presetStdin || lastStdin });
     if (!shareUrl) return;
     if (typeof window !== "undefined") {
       window.history.replaceState(null, "", shareUrl);
@@ -317,6 +662,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setCode(reader.result);
+        setPresetStdin("");
         setTrace(null);
         setActiveExample(-1);
         toast(`Loaded ${file.name}`);
@@ -336,7 +682,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
-      handleRun();
+      void handleRun();
       return;
     }
     if (e.key === "Tab") {
@@ -353,75 +699,9 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     }
   };
 
-  const selectExample = (index: number) => {
-    const ex = spec.examples[index];
-    if (!ex) return;
-    setActiveExample(index);
-    setCode(ex.code);
-    setStdin(ex.stdin ?? "");
-    setOutput(null);
-    setTrace(null);
-    setNetworkError(null);
-    try {
-      window.localStorage.removeItem(`zb:compiler:${spec.slug}`);
-    } catch {
-      // ignore
-    }
-  };
-
   const combinedOutputText = output
     ? [output.compileOutput, output.stdout, output.stderr].filter(Boolean).join("\n")
     : "";
-
-  const stdinPanel = (
-    <div
-      className={cn(
-        "border-t border-line bg-panel-2/60 p-3.5 transition-colors",
-        needsStdin && !stdin.trim() && "bg-amber-500/[0.06] dark:bg-amber-500/[0.08]",
-      )}
-    >
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <label
-          htmlFor={`stdin-${spec.slug}`}
-          className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted"
-        >
-          Standard Input (stdin)
-          <span className="rounded-full bg-panel px-1.5 py-0.5 font-mono text-[9.5px] font-semibold normal-case tracking-normal text-muted">
-            type then run
-          </span>
-        </label>
-        <span className="font-mono text-[10px] text-muted">
-          Passed to cin / scanf / input() / Scanner
-        </span>
-      </div>
-      {needsStdin && !stdin.trim() ? (
-        <p className="mb-2 flex items-start gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium leading-relaxed text-amber-700 dark:text-amber-300">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          This code reads standard input. Type your values here (one per line), then press Run
-          Code or Ctrl+Enter.
-        </p>
-      ) : null}
-      <textarea
-        ref={stdinRef}
-        id={`stdin-${spec.slug}`}
-        rows={3}
-        value={stdin}
-        onChange={(e) => setStdin(e.target.value)}
-        onKeyDown={(e) => {
-          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-            e.preventDefault();
-            handleRun();
-          }
-        }}
-        aria-label={`${spec.name} standard input`}
-        placeholder="Optional input values (one per line)..."
-        className={cn(
-          "input min-h-[68px] resize-y py-2 font-mono text-[12px]",
-          needsStdin && !stdin.trim() && "!border-amber-500/60",
-        )}
-      />
-    </div>
-  );
 
   return (
     <div className={cn("space-y-4", fullscreen && "fixed inset-0 z-50 flex flex-col bg-bg p-3 sm:p-4")}>
@@ -587,7 +867,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
             {canVisualize ? (
               <button
                 type="button"
-                onClick={handleVisualize}
+                onClick={() => void handleVisualize()}
                 disabled={visualizing || running}
                 className={cn(
                   "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 font-heading text-xs font-bold transition disabled:opacity-60",
@@ -608,7 +888,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
 
             <button
               type="button"
-              onClick={handleRun}
+              onClick={() => void handleRun()}
               disabled={running || visualizing}
               className="inline-flex h-9 items-center gap-2 rounded-xl bg-brand-600 px-4 font-heading text-xs font-bold text-white shadow-sm shadow-brand-600/25 transition hover:bg-brand-700 disabled:opacity-60"
             >
@@ -644,10 +924,20 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
                   type="button"
                   onClick={() => {
                     setCode(item.code);
-                    setStdin(item.stdin);
+                    setPresetStdin(item.stdin);
+                    setLastStdin(item.stdin);
                     setOutput(item.output);
                     setTrace(null);
                     setShowHistory(false);
+                    const restored: TerminalEntryInput[] = [
+                      {
+                        kind: "system",
+                        text: `— Restored run from ${item.at} (${item.output.engine}) —`,
+                      },
+                    ];
+                    if (item.output.stdout) restored.push({ kind: "stdout", text: item.output.stdout });
+                    if (item.output.stderr) restored.push({ kind: "stderr", text: item.output.stderr });
+                    appendEntries(restored);
                     toast(`Restored run from ${item.at}`);
                   }}
                   className="inline-flex items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-[11px] transition hover:border-brand-500/50"
@@ -668,7 +958,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
           </div>
         ) : null}
 
-        {/* Either Interactive Step-by-Step Visualizer OR Split IDE & Output Console */}
+        {/* Either Interactive Step-by-Step Visualizer OR Split IDE & Interactive Terminal */}
         {trace ? (
           <div className={cn(fullscreen && "min-h-0 flex-1 overflow-auto")}>
             <CodeVisualizerPanel
@@ -677,7 +967,32 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               trace={trace}
               onClose={() => setTrace(null)}
             />
-            {stdinPanel}
+            {stdinAnalysis.readsStdin || presetStdin.trim() || lastStdin.trim() ? (
+              <div className="flex flex-wrap items-center gap-2 border-t border-line bg-panel-2/70 px-4 py-2.5">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Trace stdin:
+                </span>
+                <input
+                  type="text"
+                  value={(presetStdin || lastStdin).replace(/\n/g, "\\n")}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\\n/g, "\n");
+                    setPresetStdin(val);
+                    setLastStdin(val);
+                  }}
+                  placeholder="Optional stdin (use \\n for new lines)…"
+                  className="input h-8 min-w-[200px] flex-1 py-1 font-mono text-[12px]"
+                />
+                <button
+                  type="button"
+                  disabled={visualizing}
+                  onClick={() => void handleVisualize(presetStdin || lastStdin)}
+                  className="btn btn-sm"
+                >
+                  Re-trace
+                </button>
+              </div>
+            ) : null}
           </div>
         ) : (
           <div
@@ -732,151 +1047,55 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               />
             </div>
 
-            {/* Right Panel: Output + Stdin */}
-            <div className={cn("flex min-w-0 flex-col bg-panel", fullscreen && "min-h-0")}>
-              {/* Console Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel-2/60 px-4 py-2.5">
-                <div className="flex items-center gap-2">
-                  <Terminal className="h-4 w-4 text-brand-500" />
-                  <span className="text-[12px] font-extrabold text-ink">Output Console</span>
-                  {output ? (
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold",
-                        output.exitCode === 0
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                          : "bg-red-500/15 text-red-600 dark:text-red-300",
-                      )}
-                    >
-                      {output.exitCode === 0 ? (
-                        <CheckCircle2 className="h-3 w-3" />
-                      ) : (
-                        <XCircle className="h-3 w-3" />
-                      )}
-                      {output.status}
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  {combinedOutputText ? (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={async () => {
-                        await copyText(combinedOutputText);
-                        toast("Copied output");
-                      }}
-                    >
-                      <Copy className="h-3 w-3" /> Copy
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setOutput(null);
-                      setNetworkError(null);
-                    }}
-                  >
-                    <Eraser className="h-3 w-3" /> Clear
-                  </button>
-                </div>
-              </div>
-
-              {/* Output Body */}
-              <div className="min-h-[260px] flex-1 overflow-auto bg-[#111215] p-4 font-mono text-[13px] leading-relaxed text-zinc-100">
-                {running || visualizing ? (
-                  <div className="flex items-center gap-2.5 text-zinc-400">
-                    <Spinner className="h-4 w-4 text-brand-400" />
-                    <span>
-                      {visualizing
-                        ? `Building step-by-step trace for ${spec.filename}…`
-                        : `Compiling and executing ${spec.filename}…`}
-                    </span>
-                  </div>
-                ) : networkError ? (
-                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
-                    <p className="font-bold">Execution Error</p>
-                    <p className="mt-1 whitespace-pre-wrap">{networkError}</p>
-                  </div>
-                ) : output ? (
-                  <div className="space-y-3">
-                    {output.compileOutput ? (
-                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-                        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                          Compiler Output
-                        </p>
-                        <pre className="whitespace-pre-wrap break-words">
-                          {output.compileOutput}
-                        </pre>
-                      </div>
-                    ) : null}
-
-                    {output.stdout ? (
-                      <pre className="whitespace-pre-wrap break-words text-emerald-300">
-                        {output.stdout}
-                      </pre>
-                    ) : null}
-
-                    {output.stderr ? (
-                      <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
-                        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
-                          Standard Error
-                        </p>
-                        <pre className="whitespace-pre-wrap break-words">{output.stderr}</pre>
-                      </div>
-                    ) : null}
-
-                    {!output.stdout && !output.stderr && !output.compileOutput ? (
-                      <p className="text-xs italic text-zinc-400">
-                        Program exited cleanly with no stdout output.
-                      </p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div className="flex h-full flex-col items-center justify-center py-10 text-center text-zinc-400">
-                    <Play className="h-6 w-6 text-brand-400 opacity-80" />
-                    <p className="mt-2 text-xs font-semibold text-zinc-200">
-                      Click “Run Code”{canVisualize ? " or “Visualize”" : ""} (Ctrl + Enter)
-                    </p>
-                    <p className="mt-1 max-w-[36ch] text-[11px] text-zinc-400">
-                      {canVisualize
-                        ? "Run for instant console output, or click Visualize to step through execution line-by-line and watch variables update."
-                        : "Output, diagnostics, and runtime metrics will appear here."}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Metrics Bar */}
-              {output ? (
-                <div className="flex flex-wrap items-center gap-4 border-t border-zinc-800 bg-[#0c0d10] px-4 py-2 font-mono text-[10.5px] text-zinc-400">
-                  {typeof output.timeMs === "number" ? (
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3 text-brand-400" /> {output.timeMs} ms
-                    </span>
-                  ) : null}
-                  {typeof output.memoryKb === "number" ? (
-                    <span className="inline-flex items-center gap-1">
-                      <Cpu className="h-3 w-3 text-brand-400" />{" "}
-                      {(output.memoryKb / 1024).toFixed(1)} MB
-                    </span>
-                  ) : null}
-                  <span className="ml-auto text-zinc-500">Engine: {output.engine}</span>
-                </div>
-              ) : null}
-
-              {/* Stdin Input Box */}
-              {stdinPanel}
-            </div>
+            {/* Right Panel: Interactive Terminal */}
+            <CompilerTerminal
+              spec={spec}
+              entries={entries}
+              running={running}
+              visualizing={visualizing}
+              canVisualize={canVisualize}
+              lastMetrics={
+                output
+                  ? {
+                      status: output.status,
+                      exitCode: output.exitCode,
+                      timeMs: output.timeMs,
+                      memoryKb: output.memoryKb,
+                      engine: output.engine,
+                    }
+                  : null
+              }
+              queuedStdin={presetStdin}
+              stdinAnalysis={stdinAnalysis}
+              inputSession={inputSession}
+              onClearQueuedStdin={() => {
+                setPresetStdin("");
+                toast("Cleared preset input — Run will prompt you interactively");
+              }}
+              onSubmitInputLine={handleSubmitInputLine}
+              onFinishInputSession={handleFinishInputSession}
+              onCancelInputSession={handleCancelInputSession}
+              onShellCommand={handleShellCommand}
+              onClearTerminal={() => {
+                setEntries([]);
+                setOutput(null);
+                setInputSession(null);
+              }}
+              onCopyOutput={async () => {
+                if (!combinedOutputText) return;
+                await copyText(combinedOutputText);
+                toast("Copied output");
+              }}
+              hasCopyableOutput={Boolean(combinedOutputText)}
+              fullscreen={fullscreen}
+            />
           </div>
         )}
 
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-panel-2 px-4 py-2.5 text-[11px] text-muted">
           <span>
-            Shortcut: Ctrl+Enter to Run · Auto-saved locally
+            Shortcut: Ctrl+Enter to Run · Interactive Terminal (type <code className="font-mono">help</code>)
             {canVisualize ? " · Step-by-step Visualizer ready" : ""}
           </span>
           <span>ZestBench {spec.shortName} Studio</span>

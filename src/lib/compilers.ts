@@ -13,7 +13,9 @@ export type CompilerSpec = {
   version: string;
   accent: [string, string];
   judge0Id?: number;
+  godboltCompiler?: string;
   wandboxCompiler?: string;
+  codapiSandbox?: string;
   supportsBrowserSandbox?: boolean;
   examples: CompilerExample[];
 };
@@ -53,7 +55,9 @@ export const CODE_COMPILERS: Record<string, CompilerSpec> = {
     version: "Python 3.12",
     accent: ["#2563eb", "#3b82f6"],
     judge0Id: 100,
+    godboltCompiler: "python312",
     wandboxCompiler: "cpython-3.12.16",
+    codapiSandbox: "python",
     examples: [
       {
         label: "Hello & Fibonacci",
@@ -97,6 +101,7 @@ print(f"Welcome, {name}! Building cool things in {year}.")
     accent: ["#ca8a04", "#eab308"],
     judge0Id: 102,
     wandboxCompiler: "nodejs-20.17.0",
+    codapiSandbox: "js",
     supportsBrowserSandbox: true,
     examples: [
       {
@@ -155,6 +160,7 @@ console.log("Primes <= 50:", primesUpTo(50).join(", "));
     accent: ["#2563eb", "#0284c7"],
     judge0Id: 101,
     wandboxCompiler: "typescript-5.6.2",
+    codapiSandbox: "typescript",
     examples: [
       {
         label: "Typed Interfaces",
@@ -216,7 +222,9 @@ for (const res of [divide(42, 7), divide(10, 0)]) {
     version: "GCC 14.1",
     accent: ["#475569", "#64748b"],
     judge0Id: 103,
+    godboltCompiler: "cg141",
     wandboxCompiler: "gcc-13.2.0-c",
+    codapiSandbox: "c",
     examples: [
       {
         label: "Hello & Loops",
@@ -277,7 +285,9 @@ int main(void) {
     version: "G++ 14.1",
     accent: ["#1d4ed8", "#2563eb"],
     judge0Id: 105,
+    godboltCompiler: "g141",
     wandboxCompiler: "gcc-13.2.0",
+    codapiSandbox: "cpp",
     examples: [
       {
         label: "Vectors & Sort",
@@ -341,7 +351,9 @@ int main() {
     version: "JDK 17",
     accent: ["#dc2626", "#f97316"],
     judge0Id: 91,
+    godboltCompiler: "java2102",
     wandboxCompiler: "openjdk-jdk-22+36",
+    codapiSandbox: "java",
     examples: [
       {
         label: "Hello & Streams",
@@ -399,6 +411,7 @@ public class Main {
     version: "C# (Mono)",
     accent: ["#7c3aed", "#8b5cf6"],
     judge0Id: 51,
+    godboltCompiler: "dotnet90csharpcoreclr",
     wandboxCompiler: "mono-6.12.0.199",
     examples: [
       {
@@ -457,6 +470,7 @@ class Program {
     accent: ["#4f46e5", "#6366f1"],
     judge0Id: 98,
     wandboxCompiler: "php-8.3.12",
+    codapiSandbox: "php",
     examples: [
       {
         label: "Associative Arrays",
@@ -499,7 +513,9 @@ echo "Greetings from {$city}!" . PHP_EOL;
     version: "Go 1.23",
     accent: ["#0284c7", "#06b6d4"],
     judge0Id: 107,
+    godboltCompiler: "gl1238",
     wandboxCompiler: "go-1.27.4",
+    codapiSandbox: "go",
     examples: [
       {
         label: "Hello & Slices",
@@ -565,7 +581,9 @@ func main() {
     version: "Rust 1.85",
     accent: ["#c2410c", "#ea580c"],
     judge0Id: 108,
+    godboltCompiler: "r1850",
     wandboxCompiler: "rust-1.100.0",
+    codapiSandbox: "rust",
     examples: [
       {
         label: "Iterators & Fold",
@@ -625,6 +643,7 @@ fn main() {
     version: "Swift 5.2",
     accent: ["#ea580c", "#f97316"],
     judge0Id: 83,
+    godboltCompiler: "swift603",
     wandboxCompiler: "swift-6.0.1",
     examples: [
       {
@@ -674,6 +693,7 @@ for i in 1...7 {
     version: "Kotlin 2.1",
     accent: ["#9333ea", "#a855f7"],
     judge0Id: 111,
+    godboltCompiler: "kotlinc2120",
     examples: [
       {
         label: "Data Classes",
@@ -721,7 +741,9 @@ fun main() {
     version: "Ruby 2.7",
     accent: ["#e11d48", "#f43f5e"],
     judge0Id: 72,
+    godboltCompiler: "ruby3314",
     wandboxCompiler: "ruby-4.0.2",
+    codapiSandbox: "ruby",
     examples: [
       {
         label: "Blocks & Enumerables",
@@ -795,6 +817,7 @@ cat("Row sums:", rowSums(m), "\\n")
     version: "Scala 3.4",
     accent: ["#dc2626", "#ef4444"],
     judge0Id: 112,
+    godboltCompiler: "scalac352",
     wandboxCompiler: "scala-3.5.1",
     examples: [
       {
@@ -834,6 +857,7 @@ cat("Row sums:", rowSums(m), "\\n")
     version: "Dart 2.19",
     accent: ["#0284c7", "#38bdf8"],
     judge0Id: 90,
+    godboltCompiler: "dart354",
     examples: [
       {
         label: "Collections & Spread",
