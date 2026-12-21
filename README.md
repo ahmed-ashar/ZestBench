@@ -2,10 +2,10 @@
 
 # ⚡ ZestBench
 
-### 57 Free Browser-Native Tools, 18 Online Compilers & Step-by-Step Code Visualizer
+### 61 Free Browser-Native Tools, 18 Online Compilers & Step-by-Step Code Visualizer
 
 [![Live Demo](https://img.shields.io/badge/Live-zestbench.vercel.app-ea580c?style=for-the-badge&logo=vercel&logoColor=white)](https://zestbench.vercel.app/)
-[![Tools](https://img.shields.io/badge/Tools-57%20Utilities-111215?style=for-the-badge)](https://zestbench.vercel.app/tools)
+[![Tools](https://img.shields.io/badge/Tools-61%20Utilities-111215?style=for-the-badge)](https://zestbench.vercel.app/tools)
 [![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
@@ -13,7 +13,7 @@
 **Zero sign-ups. Zero watermarks. Instant exports.**  
 Run code across 18 languages, step through execution visually, craft CSS, format JSON, merge PDFs, build QR codes, and edit images — all in one fast Signal Orange workbench.
 
-[Explore Live App](https://zestbench.vercel.app/) · [All 57 Tools](https://zestbench.vercel.app/tools) · [Online Compilers](https://zestbench.vercel.app/tools?category=compilers) · [Guides](https://zestbench.vercel.app/blog)
+[Explore Live App](https://zestbench.vercel.app/) · [All 61 Tools](https://zestbench.vercel.app/tools) · [Online Compilers](https://zestbench.vercel.app/tools?category=compilers) · [Guides](https://zestbench.vercel.app/blog)
 
 </div>
 
@@ -29,7 +29,7 @@ Run code across 18 languages, step through execution visually, craft CSS, format
 
 ---
 
-## 🧰 All 57 Tools by Category
+## 🧰 All 61 Tools by Category
 
 ### 💻 Online Compilers & Playgrounds (18)
 | Tool | Runtime / Engine | Live Link |
@@ -56,8 +56,8 @@ Run code across 18 languages, step through execution visually, craft CSS, format
 ### 🎨 CSS Generators (9)
 - [Gradient Generator](https://zestbench.vercel.app/gradient-generator) · [Mesh Gradient Generator](https://zestbench.vercel.app/mesh-gradient-generator) · [Clip-Path Generator](https://zestbench.vercel.app/clip-path-generator) · [Blob Generator](https://zestbench.vercel.app/blob-generator) · [Glassmorphism Generator](https://zestbench.vercel.app/glassmorphism-generator) · [Neumorphism Generator](https://zestbench.vercel.app/neumorphism-generator) · [Box Shadow Generator](https://zestbench.vercel.app/box-shadow-generator) · [Text Effects Generator](https://zestbench.vercel.app/text-effects-generator) · [Border Radius Generator](https://zestbench.vercel.app/border-radius-generator)
 
-### 🛠️ Developer Tools (5)
-- [JSON Formatter & Converter (YAML / CSV / TS)](https://zestbench.vercel.app/json-formatter) · [Code Screenshot Generator](https://zestbench.vercel.app/code-screenshot-generator) · [JWT Decoder & Inspector](https://zestbench.vercel.app/jwt-decoder) · [Text & Code Diff Checker](https://zestbench.vercel.app/diff-checker) · [Regex Tester](https://zestbench.vercel.app/regex-tester)
+### 🛠️ Developer Tools (9)
+- [JSON Formatter & Converter (YAML / CSV / TS)](https://zestbench.vercel.app/json-formatter) · [Code Screenshot Generator](https://zestbench.vercel.app/code-screenshot-generator) · [JWT Decoder & Inspector](https://zestbench.vercel.app/jwt-decoder) · [Text & Code Diff Checker](https://zestbench.vercel.app/diff-checker) · [Regex Tester](https://zestbench.vercel.app/regex-tester) · [Base64, URL & Hash Generator](https://zestbench.vercel.app/base64-url-hash-encoder) · [Cron Expression Builder & Explainer](https://zestbench.vercel.app/cron-expression-builder) · [Unix Timestamp & Timezone Converter](https://zestbench.vercel.app/unix-timestamp-converter) · [cURL to Fetch / Axios / Python Converter](https://zestbench.vercel.app/curl-to-code-converter)
 
 ### 📄 PDF Tools (3)
 - [Images to PDF](https://zestbench.vercel.app/images-to-pdf) · [Merge & Split PDF](https://zestbench.vercel.app/pdf-merger-splitter) · [PDF to Images (PNG/JPG/WebP + ZIP)](https://zestbench.vercel.app/pdf-to-images)
@@ -75,7 +75,7 @@ Run code across 18 languages, step through execution visually, craft CSS, format
 
 ## 🏗️ Tech Stack
 
-- **Framework:** [Next.js 15](https://nextjs.org/) (App Router, Static Site Generation for all 57 tools + Serverless API routes)
+- **Framework:** [Next.js 15](https://nextjs.org/) (App Router, Static Site Generation for all 61 tools + Serverless API routes)
 - **Language:** [TypeScript 5.7](https://www.typescriptlang.org/)
 - **Styling:** [Tailwind CSS 3.4](https://tailwindcss.com/) + Outfit, Plus Jakarta Sans & JetBrains Mono
 - **Client-Side Engines:**

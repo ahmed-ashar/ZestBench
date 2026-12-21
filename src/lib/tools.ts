@@ -1165,6 +1165,171 @@ export const tools: Tool[] = [
     ],
   },
   {
+    slug: "base64-url-hash-encoder",
+    name: "Base64, URL & Hash Generator",
+    tagline: "Encode UTF-8 Base64, convert files to Data URIs, inspect URL params, and compute SHA & HMAC hashes locally.",
+    description:
+      "All-in-one browser-native encoder and digest studio: UTF-8 & URL-safe Base64, File-to-Base64 Data URI export, URL query parameter inspector, and Web Crypto SHA-1/256/384/512 + HMAC-SHA256.",
+    category: "Developer Tools",
+    icon: "Hash",
+    badge: "New",
+    accent: ["#2563eb", "#0ea5e9"],
+    keywords: [
+      "base64 encoder",
+      "base64 decoder",
+      "image to base64",
+      "url encoder",
+      "query param inspector",
+      "sha256 hash generator",
+      "hmac sha256",
+    ],
+    intro: [
+      "Base64, URL & Hash Generator combines four daily developer utilities in a single zero-upload workspace. Convert UTF-8 text or URL-safe Base64 strings, turn images and local files into copy-ready Data URIs, CSS url() rules, or HTML tags, and decode query parameters cleanly.",
+      "Switch to the Hash tab to generate SHA-1, SHA-256, SHA-384, SHA-512, and keyed HMAC-SHA256 digests using your browser's native Web Crypto API—plus paste an expected hash to verify matches immediately.",
+    ],
+    features: [
+      "UTF-8 safe Base64 and RFC 4648 URL-safe Base64 encode/decode with one-click swap",
+      "Drag-and-drop File to Base64 Data URI, raw Base64, <img> tag, and CSS url() output",
+      "URL encode/decode (component & full URI) with live query parameter inspector table",
+      "Real-time Web Crypto SHA-1, SHA-256, SHA-384, SHA-512, HMAC-SHA256, and hash verification",
+    ],
+    faqs: [
+      {
+        q: "Does my text, secret key, or file get uploaded anywhere?",
+        a: "Never. All Base64 encoding, file Data URI conversion, URL parsing, and Web Crypto hashing run strictly inside your browser's local memory.",
+      },
+      {
+        q: "Does Base64 encoding support emojis and non-English UTF-8 text?",
+        a: "Yes. Input is encoded through TextEncoder UTF-8 byte arrays rather than raw Latin-1 btoa, so Unicode scripts and emojis round-trip cleanly.",
+      },
+      {
+        q: "How do I generate an HMAC-SHA256 webhook signature?",
+        a: "Open the SHA & HMAC Hash tab, paste your payload, and enter your secret key in the HMAC-SHA256 Secret Key field to compute the hex signature instantly.",
+      },
+    ],
+  },
+  {
+    slug: "cron-expression-builder",
+    name: "Cron Expression Builder & Explainer",
+    tagline: "Build 5-field cron schedules visually, translate them to plain English, and preview the next 10 run dates.",
+    description:
+      "Interactive Unix crontab editor with synchronized 5-field controls, quick presets, plain-English translation, and calculated Next 10 Run Dates in both local time and UTC.",
+    category: "Developer Tools",
+    icon: "CalendarClock",
+    badge: "New",
+    accent: ["#ea580c", "#f97316"],
+    keywords: [
+      "cron expression builder",
+      "crontab guru",
+      "cron explainer",
+      "cron next run dates",
+      "cron schedule generator",
+      "unix cron",
+    ],
+    intro: [
+      "Cron Expression Builder & Explainer takes the guesswork out of 5-field Unix crontab strings. Edit the full expression directly or click any field—Minute, Hour, Day of Month, Month, or Day of Week—to toggle exact values, steps, or ranges visually.",
+      "Every change updates the plain-English summary and computes the next 10 upcoming run dates in both your local timezone and UTC, so you can verify GitHub Actions, Vercel Cron, and Linux server schedules before deploying.",
+    ],
+    features: [
+      "Synchronized 5-field cron editor supporting *, */n, ranges, lists, and JAN–DEC / SUN–SAT aliases",
+      "Instant plain-English schedule explanation with clear syntax validation",
+      "Calculated Next 10 Run Dates table showing Local Time, UTC, and relative countdown",
+      "One-click presets for common schedules plus Local Time vs UTC evaluation mode",
+    ],
+    faqs: [
+      {
+        q: "Which cron format does this tool support?",
+        a: "It supports standard 5-field Unix crontab expressions (minute, hour, day of month, month, day of week), including step values (*/5), ranges (1-5), lists (9,18), and named month/weekday aliases.",
+      },
+      {
+        q: "Can I evaluate schedules in UTC instead of my local timezone?",
+        a: "Yes. Toggle between Local Time and UTC in the right-hand controls to match cloud schedulers such as GitHub Actions, AWS EventBridge, or Vercel Cron.",
+      },
+      {
+        q: "How are Day of Month and Day of Week combined?",
+        a: "Following standard Vixie cron rules, when both Day of Month and Day of Week are restricted (neither is *), a run triggers when either condition matches.",
+      },
+    ],
+  },
+  {
+    slug: "unix-timestamp-converter",
+    name: "Unix Timestamp & Timezone Converter",
+    tagline: "Convert Unix epochs to human dates and compare timestamps across 8 global timezones in real time.",
+    description:
+      "Live ticking Unix epoch clock with pause/resume, auto-detected seconds/milliseconds conversion, Date-to-Epoch picker, relative time, and a multi-timezone world table (UTC, PKT, IST, GMT, CET, EST, PST, JST).",
+    category: "Developer Tools",
+    icon: "Clock",
+    badge: "New",
+    accent: ["#0d9488", "#14b8a6"],
+    keywords: [
+      "unix timestamp converter",
+      "epoch converter",
+      "timestamp to date",
+      "date to unix epoch",
+      "timezone converter",
+      "pkt utc converter",
+    ],
+    intro: [
+      "Unix Timestamp & Timezone Converter gives you a live ticking Epoch clock alongside fast bidirectional conversion between Unix timestamps (10-digit seconds or 13-digit milliseconds) and human-readable dates.",
+      "Inspect any timestamp across 8 major world timezones—UTC, PKT, IST, GMT, CET, EST, PST, and JST—complete with automatic UTC offsets, relative time deltas, and one-click +/- time shifts.",
+    ],
+    features: [
+      "Live ticking Unix seconds & milliseconds clock with Pause/Resume and one-click copy",
+      "Auto-detection of seconds vs milliseconds with manual unit override",
+      "Bidirectional Date & Time picker supporting both Local and UTC input modes",
+      "8-zone world timezone table (UTC, PKT, IST, GMT, CET, EST, PST, JST) with quick time-shift buttons",
+    ],
+    faqs: [
+      {
+        q: "How does Auto mode tell seconds apart from milliseconds?",
+        a: "Timestamps with magnitude 100 billion or higher (12+ digits) are treated as milliseconds; smaller values are treated as Unix seconds. You can also force Seconds or Milliseconds in the settings.",
+      },
+      {
+        q: "Does the world timezone table account for Daylight Saving Time?",
+        a: "Yes. All timezone rows are formatted with the browser's native Intl.DateTimeFormat IANA timezone database, so DST offsets update automatically for the selected date.",
+      },
+    ],
+  },
+  {
+    slug: "curl-to-code-converter",
+    name: "cURL to Fetch / Axios / Python Converter",
+    tagline: "Paste any cURL command and turn it into clean JavaScript fetch, Axios, Python requests, or Go net/http code.",
+    description:
+      "Parse real cURL commands with headers, JSON bodies, Basic Auth, cookies, and query parameters into ready-to-paste Fetch, Axios, Python requests, and Go net/http snippets.",
+    category: "Developer Tools",
+    icon: "Webhook",
+    badge: "New",
+    accent: ["#7c3aed", "#6366f1"],
+    keywords: [
+      "curl to fetch",
+      "curl to axios",
+      "curl to python requests",
+      "curl to go",
+      "curl converter",
+      "api code generator",
+    ],
+    intro: [
+      "cURL to Fetch / Axios / Python Converter parses real terminal and browser DevTools “Copy as cURL” commands directly in your browser and outputs idiomatic HTTP client snippets.",
+      "It recognizes HTTP methods (-X), headers (-H), raw/JSON/URL-encoded payloads (-d, --data-raw, --data-urlencode), Basic Auth (-u), cookies (-b), and query strings—letting you switch between JavaScript fetch, Axios, Python requests, and Go net/http with a single click.",
+    ],
+    features: [
+      "Shell-aware cURL tokenizer supporting multi-line backslashes, single/double quotes, and $'...' escaping",
+      "Live code generation for JavaScript fetch, Axios, Python requests, and Go net/http",
+      "Automatic JSON payload detection, Basic Auth mapping, and query parameter extraction",
+      "Starter API templates, request summary stats, and one-click copy or file download",
+    ],
+    faqs: [
+      {
+        q: "Can I paste “Copy as cURL” output directly from Chrome or Firefox DevTools?",
+        a: "Yes. Multi-line commands with trailing backslashes, quoted headers, cookies, and --data-raw JSON payloads are parsed directly in your browser.",
+      },
+      {
+        q: "Are my API keys or Authorization headers sent to a server?",
+        a: "No. Parsing and code generation happen 100% client-side in JavaScript, so tokens and secrets never leave your device.",
+      },
+    ],
+  },
+  {
     slug: "images-to-pdf",
     name: "Images to PDF",
     tagline: "Combine multiple PNG, JPG, or WebP images into a single clean PDF locally in your browser.",

@@ -7,7 +7,7 @@ import { SITE_HANDLE, SITE_NAME, siteUrl } from "@/lib/site";
 import { tools } from "@/lib/tools";
 import "./globals.css";
 
-const title = `${SITE_NAME} — 57 Free Online Compilers, CSS, PDF, Dev & Image Tools`;
+const title = `${SITE_NAME} — ${tools.length} Free Online Compilers, CSS, PDF, Dev & Image Tools`;
 const description = `${tools.length} free browser-ready tools: 18 online compilers (Python, C, C++, Java, JavaScript, SQL, HTML) with step-by-step Code Visualizer, CSS generators, JSON/JWT/Regex dev utilities, PDF merger & splitter, QR code generator, and private image editors.`;
 
 export const metadata: Metadata = {

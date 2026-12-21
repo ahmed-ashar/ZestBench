@@ -7,8 +7,10 @@ import {
   AtSign,
   Blend,
   Braces,
+  CalendarClock,
   CaseSensitive,
   CircleDot,
+  Clock,
   Code2,
   Contrast,
   Cpu,
@@ -23,6 +25,7 @@ import {
   Gauge,
   GitCompare,
   Globe,
+  Hash,
   Image as ImageIcon,
   KeyRound,
   Layers,
@@ -45,6 +48,7 @@ import {
   Type,
   WandSparkles,
   Waves,
+  Webhook,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -56,8 +60,10 @@ const iconMap: Record<string, LucideIcon> = {
   AtSign,
   Blend,
   Braces,
+  CalendarClock,
   CaseSensitive,
   CircleDot,
+  Clock,
   Code2,
   Contrast,
   Cpu,
@@ -72,6 +78,7 @@ const iconMap: Record<string, LucideIcon> = {
   Gauge,
   GitCompare,
   Globe,
+  Hash,
   Image: ImageIcon,
   KeyRound,
   Layers,
@@ -94,6 +101,7 @@ const iconMap: Record<string, LucideIcon> = {
   Type,
   WandSparkles,
   Waves,
+  Webhook,
 };
 
 export function ToolIcon({

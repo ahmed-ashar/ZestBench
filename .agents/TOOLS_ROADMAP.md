@@ -3,7 +3,7 @@
 > **Location:** Private local roadmap (inside `.agents/`, ignored by `.gitignore`, never pushed to GitHub).  
 > **Live Site:** https://zestbench.vercel.app/  
 > **GitHub Repo:** https://github.com/ahmed-ashar/ZestBench.git (`main` auto-deploys to Vercel)  
-> **Current Total:** **57 tools** across **7 categories** (`CSS Generators`, `Content Tools`, `Image Tools`, `Developer Tools`, `PDF Tools`, `Utility Tools`, `Online Compilers`)
+> **Current Total:** **61 tools** across **7 categories** (`CSS Generators`, `Content Tools`, `Image Tools`, `Developer Tools`, `PDF Tools`, `Utility Tools`, `Online Compilers`)
 
 ---
 
@@ -31,25 +31,25 @@
 
 ## Batch 1 — Core Developer Encoders & Converters (4 Tools · `57 → 61`)
 
-- [ ] **1. Base64, URL & Hash Generator**
+- [x] **1. Base64, URL & Hash Generator**
   - **Slug:** `base64-url-hash-encoder`
   - **Category:** `Developer Tools`
   - **Component:** `src/components/tools/base64-hash-tool.tsx` (`Base64HashTool`)
   - **Features:** Tabs for Base64 Text Encode/Decode, Image/File → Base64 Data URI, URL Encode/Decode & Query Param Inspector, and Web Crypto Hashing (`SHA-1`, `SHA-256`, `SHA-384`, `SHA-512`, plus `HMAC-SHA256` with secret key).
 
-- [ ] **2. Cron Expression Builder & Explainer**
+- [x] **2. Cron Expression Builder & Explainer**
   - **Slug:** `cron-expression-builder`
   - **Category:** `Developer Tools`
   - **Component:** `src/components/tools/cron-builder-tool.tsx` (`CronBuilderTool`)
   - **Features:** Visual 5-field editor (Minute, Hour, Day of Month, Month, Day of Week), quick presets (Every 5 min, Daily midnight, Weekdays 9 AM, Weekly), plain-English human translation, and calculated **Next 10 Run Dates** in local & UTC time.
 
-- [ ] **3. Unix Timestamp & Timezone Converter**
+- [x] **3. Unix Timestamp & Timezone Converter**
   - **Slug:** `unix-timestamp-converter`
   - **Category:** `Developer Tools`
   - **Component:** `src/components/tools/timestamp-converter-tool.tsx` (`TimestampConverterTool`)
   - **Features:** Live ticking Unix Epoch clock (pause/resume, copy seconds & ms), Epoch → Human Date converter, Date/Time picker → Epoch converter, relative time (`2 hours ago` / `in 3 days`), and multi-timezone world table (`UTC`, `PKT`, `IST`, `GMT`, `EST`, `PST`, `CET`, `JST`).
 
-- [ ] **4. cURL to Fetch / Axios / Python Converter**
+- [x] **4. cURL to Fetch / Axios / Python Converter**
   - **Slug:** `curl-to-code-converter`
   - **Category:** `Developer Tools`
   - **Component:** `src/components/tools/curl-converter-tool.tsx` (`CurlConverterTool`)

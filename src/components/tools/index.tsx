@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentType } from "react";
+import { Base64HashTool } from "@/components/tools/base64-hash-tool";
 import { BlobTool } from "@/components/tools/blob-tool";
 import { BorderRadiusTool } from "@/components/tools/border-radius-tool";
 import { BoxShadowTool } from "@/components/tools/box-shadow-tool";
@@ -8,6 +9,8 @@ import { ClipPathTool } from "@/components/tools/clip-path-tool";
 import { CodeCompilerTool } from "@/components/tools/code-compiler-tool";
 import { CodeScreenshotTool } from "@/components/tools/code-screenshot-tool";
 import { ColorContrastPaletteTool } from "@/components/tools/color-contrast-palette-tool";
+import { CronBuilderTool } from "@/components/tools/cron-builder-tool";
+import { CurlConverterTool } from "@/components/tools/curl-converter-tool";
 import { DiffCheckerTool } from "@/components/tools/diff-checker-tool";
 import { DummyTextTool } from "@/components/tools/dummy-text-tool";
 import { FakeTwitterPostTool } from "@/components/tools/fake-twitter-post-tool";
@@ -42,6 +45,7 @@ import { ScreenshotBeautifierTool } from "@/components/tools/screenshot-beautifi
 import { SocialPostTool } from "@/components/tools/social-post-tool";
 import { SqlOnlineCompilerTool } from "@/components/tools/sql-online-compiler-tool";
 import { TextEffectsTool } from "@/components/tools/text-effects-tool";
+import { TimestampConverterTool } from "@/components/tools/timestamp-converter-tool";
 import { WordCounterTool } from "@/components/tools/word-counter-tool";
 import { CODE_COMPILERS } from "@/lib/compilers";
 
@@ -77,6 +81,10 @@ const registry: Record<string, ComponentType> = {
   "jwt-decoder": JwtDecoderTool,
   "diff-checker": DiffCheckerTool,
   "regex-tester": RegexTesterTool,
+  "base64-url-hash-encoder": Base64HashTool,
+  "cron-expression-builder": CronBuilderTool,
+  "unix-timestamp-converter": TimestampConverterTool,
+  "curl-to-code-converter": CurlConverterTool,
   "images-to-pdf": ImagesToPdfTool,
   "pdf-merger-splitter": PdfMergerSplitterTool,
   "pdf-to-images": PdfToImagesTool,
