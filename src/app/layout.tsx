@@ -13,7 +13,7 @@ const description = `${tools.length} free browser-ready tools: 18 online compile
 const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_ID?.trim();
 const GSC_VERIFICATION =
   process.env.NEXT_PUBLIC_GSC_VERIFICATION?.trim() ||
-  "Rdf21GGYAaNy06zLeojv86c24ErPfp0R_WqfoxArJAY";
+  "Tczxy5yO8eZxqFwqEcC4A5IIb7Bx7LJShM94rAzSYwU";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
