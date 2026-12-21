@@ -583,6 +583,38 @@ export const tools: Tool[] = [
     ],
   },
   {
+    slug: "svg-wave-pattern-generator",
+    name: "SVG Wave & Background Pattern Generator",
+    tagline: "Design layered SVG section waves, dot grids, crosshatches, and geometric CSS background patterns.",
+    description:
+      "Create crisp multi-layer SVG section dividers and seamless geometric CSS background patterns with live customization, data-URI CSS copy, and SVG/PNG download.",
+    category: "CSS Generators",
+    icon: "Sparkles",
+    badge: "New",
+    accent: ["#ea580c", "#f59e0b"],
+    keywords: ["svg wave", "section divider", "svg pattern", "css background pattern", "hero wave", "data uri"],
+    intro: [
+      "SVG Wave & Background Pattern Generator creates lightweight, resolution-independent section dividers and repeating geometric CSS backgrounds without heavy image assets.",
+      "Switch between layered organic SVG Waves (with amplitude, complexity, flip, and gradient fill) and seamless SVG Patterns (dots, grid, diagonal stripes, isometric, waves, and pluses), then copy clean SVG markup, CSS background-image data URIs, or download SVG/PNG.",
+    ],
+    features: [
+      "Dual studio modes: Layered SVG Section Waves and Seamless CSS Background Patterns",
+      "Real-time controls for wave layers, complexity, height, opacity, rotation, scale, and gradient colors",
+      "One-click Copy SVG, Copy CSS `background-image: url(...)` Data URI, and Download SVG/PNG",
+      "Zero external runtime dependencies — pure lightweight inline SVG output",
+    ],
+    faqs: [
+      {
+        q: "Can I use the generated pattern directly in CSS without an image file?",
+        a: "Yes. Copy the ready-to-paste CSS Data URI snippet (`background-image: url(\"data:image/svg+xml,...\")`) directly into your stylesheet or Tailwind arbitrary value.",
+      },
+      {
+        q: "Are the generated SVG waves responsive across screen sizes?",
+        a: "Yes. Every wave includes a clean `viewBox` and `preserveAspectRatio=\"none\"` option so it stretches edge-to-edge smoothly at any viewport width.",
+      },
+    ],
+  },
+  {
     slug: "dummy-text-generator",
     name: "Dummy Text Generator",
     tagline: "Generate placeholder lorem ipsum text instantly, as plain text or HTML.",
@@ -911,6 +943,70 @@ export const tools: Tool[] = [
       {
         q: "Can I customize the badges after downloading?",
         a: "Yes. The output is clean standard GitHub-Flavored Markdown that you can tweak freely in any editor.",
+      },
+    ],
+  },
+  {
+    slug: "device-mockup-generator",
+    name: "Device Mockup Generator",
+    tagline: "Frame screenshots inside sleek Phone, Laptop, Tablet, and Browser mockups with instant PNG export.",
+    description:
+      "Turn raw app screenshots into polished marketing visuals using iPhone, MacBook, iPad, and Browser frames with custom backgrounds, shadows, and 2x PNG export.",
+    category: "Content Tools",
+    icon: "Smartphone",
+    badge: "New",
+    accent: ["#ea580c", "#fb923c"],
+    keywords: ["device mockup", "iphone mockup", "macbook mockup", "browser frame", "screenshot frame", "product hunt"],
+    intro: [
+      "Device Mockup Generator turns plain product screenshots into crisp, launch-ready mockups for landing pages, App Store decks, and social announcements in seconds.",
+      "Choose between Phone, Laptop, Tablet, and Browser frames, pick a curated gradient or solid backdrop, tune frame padding, corner radius, shadow, and subtle 3D tilt, and export a crisp 2x PNG right in your browser.",
+    ],
+    features: [
+      "4 vector-crisp device frames: Phone, Laptop, Tablet, and Desktop Browser",
+      "Curated gradient & solid backdrops, optional headline caption, and shadow controls",
+      "Upload any screenshot (PNG/JPG/WebP) or customize the built-in interactive app demo",
+      "High-resolution 2x PNG download rendered 100% locally via HTML5 Canvas",
+    ],
+    faqs: [
+      {
+        q: "Does the exported mockup have any watermark?",
+        a: "Never. Every PNG downloads completely clean and watermark-free at high resolution.",
+      },
+      {
+        q: "Are my product screenshots uploaded anywhere?",
+        a: "No. Everything is composited directly on a local HTML5 Canvas in your browser tab.",
+      },
+    ],
+  },
+  {
+    slug: "markdown-table-generator",
+    name: "Markdown Table Generator & CSV Importer",
+    tagline: "Build, edit, align, and convert Markdown, HTML, CSV, and ASCII tables visually.",
+    description:
+      "Visual spreadsheet-style editor for GitHub-Flavored Markdown tables with column alignment, CSV/TSV paste import, sorting, and instant HTML/CSV/ASCII export.",
+    category: "Content Tools",
+    icon: "Grid3X3",
+    badge: "New",
+    accent: ["#0f766e", "#14b8a6"],
+    keywords: ["markdown table", "gfm table", "csv to markdown", "html table", "ascii table", "table generator"],
+    intro: [
+      "Markdown Table Generator removes the tedious pipe-and-hyphen formatting required when writing README docs, PR descriptions, and technical specifications.",
+      "Edit cells like a spreadsheet, set per-column left/center/right alignment, paste raw CSV/TSV or existing Markdown tables, and copy clean GitHub-Flavored Markdown, HTML, CSV, or ASCII box output instantly.",
+    ],
+    features: [
+      "Interactive grid editor with instant Add/Remove rows & columns and row swapping",
+      "Per-column Left, Center, and Right alignment controls with pretty-padded pipes",
+      "One-click Import from CSV/TSV or existing Markdown tables",
+      "Export cleanly to Markdown (GFM), HTML <table>, CSV, or ASCII grid",
+    ],
+    faqs: [
+      {
+        q: "Can I paste spreadsheet data from Excel or Google Sheets?",
+        a: "Yes. Copy cells from Excel or Sheets and paste into the Import dialog—both tab-separated (TSV) and comma-separated (CSV) rows parse automatically.",
+      },
+      {
+        q: "Does it escape pipe characters inside cells?",
+        a: "Yes. Literal pipe characters inside cell values are escaped cleanly so your GitHub or Notion Markdown table never breaks.",
       },
     ],
   },
@@ -1336,6 +1432,70 @@ export const tools: Tool[] = [
       {
         q: "Are my personal photos uploaded to inspect metadata?",
         a: "Never. Both EXIF parsing and clean re-encoding run 100% locally in your browser.",
+      },
+    ],
+  },
+  {
+    slug: "image-compare-slider",
+    name: "Before & After Image Compare Slider",
+    tagline: "Compare two images side-by-side with an interactive draggable split slider and export PNG.",
+    description:
+      "Inspect before/after edits, design revisions, or compression quality with horizontal, vertical, and opacity modes, zoom controls, and PNG snapshot export.",
+    category: "Image Tools",
+    icon: "Columns2",
+    badge: "New",
+    accent: ["#0284c7", "#38bdf8"],
+    keywords: ["image compare", "before after slider", "diff image", "split view", "photo comparison", "export png"],
+    intro: [
+      "Before & After Image Compare Slider lets designers, photographers, and developers visually inspect two image versions side-by-side with a smooth draggable divider.",
+      "Switch between horizontal split, vertical split, and opacity fade overlays, zoom in for pixel-level inspection, customize Before/After badges, and export a high-res PNG comparison snapshot locally.",
+    ],
+    features: [
+      "Interactive draggable horizontal split, vertical split, and opacity overlay modes",
+      "Built-in demo pair plus drag-and-drop upload for custom Before and After images",
+      "Custom badge labels, divider color, and live zoom controls",
+      "One-click composite PNG snapshot export rendered 100% locally on HTML5 Canvas",
+    ],
+    faqs: [
+      {
+        q: "Are my uploaded images sent to a server?",
+        a: "No. Both images are loaded via local browser object URLs and rendered directly on your device.",
+      },
+      {
+        q: "What if the Before and After images have different sizes?",
+        a: "Both images scale cleanly to the same comparison frame using object-cover alignment so the split line stays aligned.",
+      },
+    ],
+  },
+  {
+    slug: "color-blindness-simulator",
+    name: "Color Blindness & Accessibility Simulator",
+    tagline: "Preview images and UI palettes through Protanopia, Deuteranopia, Tritanopia, and Achromatopsia.",
+    description:
+      "Test designs, charts, and photos across 8 scientifically grounded color-vision deficiency matrices with split-view preview and local PNG export.",
+    category: "Image Tools",
+    icon: "Eye",
+    badge: "New",
+    accent: ["#7c3aed", "#a78bfa"],
+    keywords: ["color blindness simulator", "accessibility", "protanopia", "deuteranopia", "tritanopia", "wcag", "cvd"],
+    intro: [
+      "Color Blindness & Accessibility Simulator helps product designers and frontend engineers verify that charts, status badges, and photography stay legible for everyone.",
+      "Upload any UI screenshot or photo (or test with the built-in accessibility test chart), switch across 8 color-vision deficiency filters with optional split-screen comparison, and download the simulated preview.",
+    ],
+    features: [
+      "8 scientifically grounded color-matrix simulations (Protanopia, Deuteranopia, Tritanopia, anomalies, and Achromatopsia)",
+      "Interactive split-screen comparison toggle and live severity slider",
+      "Built-in multi-hue UI & chart test canvas plus custom image upload",
+      "Instant local PNG export with zero server uploads",
+    ],
+    faqs: [
+      {
+        q: "Which types of color vision deficiency are most common?",
+        a: "Red-green deficiencies (Deuteranomaly, Deuteranopia, Protanomaly, and Protanopia) affect the vast majority of people with color vision deficiency—especially important for red/green error and success indicators.",
+      },
+      {
+        q: "Does this process my designs privately?",
+        a: "Yes. Pixel color-matrix transformations run locally on HTML5 Canvas inside your browser tab.",
       },
     ],
   },
@@ -1927,6 +2087,154 @@ export const tools: Tool[] = [
     ],
   },
   {
+    slug: "subnet-cidr-calculator",
+    name: "IP / CIDR Subnet Calculator",
+    tagline: "Calculate IPv4 network, broadcast, usable host range, binary octets, and split CIDR blocks into equal subnets.",
+    description:
+      "Fast IPv4 CIDR subnet calculator displaying network/broadcast addresses, subnet & wildcard masks, RFC 1918 scope, 32-bit binary network/host bit map, and a ÷2/÷4/÷8 subnet splitter.",
+    category: "Developer Tools",
+    icon: "Network",
+    badge: "New",
+    accent: ["#2563eb", "#0284c7"],
+    keywords: [
+      "subnet calculator",
+      "cidr calculator",
+      "ipv4 subnet splitter",
+      "wildcard mask calculator",
+    ],
+    intro: [
+      "IP / CIDR Subnet Calculator breaks down any IPv4 address and prefix (`/0` to `/32`) into its exact network address, broadcast address, first/last usable host, subnet mask, wildcard mask, and host count.",
+      "Inspect the color-coded 32-bit binary octet map separating network bits from host bits, and divide your CIDR block into 2, 4, or 8 equal child subnets with a copy-ready routing table.",
+    ],
+    features: [
+      "Supports direct IP + prefix slider or pasted CIDR notation (e.g. 10.0.12.5/16)",
+      "Color-coded 32-bit binary visualizer distinguishing network vs host bits",
+      "Built-in ÷2, ÷4, and ÷8 subnet splitter table with usable host ranges",
+      "Detects IP class and RFC 1918 private, loopback, link-local, or public scope",
+    ],
+    faqs: [
+      {
+        q: "How many usable hosts are in a /31 or /32 subnet?",
+        a: "Following RFC 3021, a /31 point-to-point subnet provides 2 usable host addresses, and a /32 single-host route represents 1 host.",
+      },
+      {
+        q: "Can I paste an IP with slash notation directly?",
+        a: "Yes. Typing `172.16.40.10/26` into the IP input automatically parses and evaluates the `/26` prefix.",
+      },
+    ],
+  },
+  {
+    slug: "config-format-converter",
+    name: "YAML ↔ JSON ↔ TOML ↔ .env Converter",
+    tagline: "Convert configuration files between .env, JSON, YAML, and TOML—and auto-mask secrets into .env.example.",
+    description:
+      "Browser-native config translator supporting .env, JSON, YAML, and TOML plus a one-click .env.example generator that automatically masks keys, tokens, passwords, and database URIs.",
+    category: "Developer Tools",
+    icon: "FileCog",
+    badge: "New",
+    accent: ["#059669", "#2563eb"],
+    keywords: [
+      "env to json converter",
+      "yaml to json",
+      "toml converter online",
+      "env example generator",
+    ],
+    intro: [
+      "YAML ↔ JSON ↔ TOML ↔ .env Converter lets you switch configuration formats effortlessly when moving between Docker, Next.js, Kubernetes, Python, and Rust projects.",
+      "Use the built-in `.env.example` tab to automatically strip secret values from keys matching `SECRET`, `TOKEN`, `KEY`, `PASS`, or `DATABASE_URL` before committing example configs to Git.",
+    ],
+    features: [
+      "Convert from .env, JSON, YAML, or TOML into any of the other formats",
+      "Auto-generates secret-masked `.env.example` templates safe for Git commits",
+      "Flattens nested objects into UPPER_SNAKE_CASE environment variables automatically",
+      "100% browser-side — credentials and environment secrets never leave your machine",
+    ],
+    faqs: [
+      {
+        q: "Which keys get masked in the .env.example tab?",
+        a: "Any key containing SECRET, TOKEN, KEY, PASS, PWD, AUTH, DATABASE_URL, URI, or PRIVATE is automatically replaced with a safe `<your_...>` placeholder.",
+      },
+      {
+        q: "Are my pasted .env secrets sent over the network?",
+        a: "Never. Parsing, conversion, and masking happen strictly in browser memory.",
+      },
+    ],
+  },
+  {
+    slug: "chmod-git-helper",
+    name: "Linux chmod & Git Recipe Builder",
+    tagline: "Calculate Linux chmod octal & symbolic permissions visually and copy safe, battle-tested Git recipes.",
+    description:
+      "Interactive Owner/Group/Public rwx permission matrix generating exact chmod commands (644, 755, 600) alongside a searchable library of everyday Git undo, squash, stash, and rebase recipes.",
+    category: "Developer Tools",
+    icon: "Lock",
+    badge: "New",
+    accent: ["#ea580c", "#111215"],
+    keywords: [
+      "chmod calculator",
+      "linux permissions 755 644",
+      "git commands cheat sheet",
+      "undo git commit command",
+    ],
+    intro: [
+      "Linux chmod & Git Recipe Builder puts two daily terminal lifesavers in one fast utility: an interactive Read/Write/Execute matrix for Owner, Group, and Public permissions plus a searchable Git command cookbook.",
+      "Toggle permissions to see live octal (`755`) and symbolic (`-rwxr-xr-x`) equivalents with optional `-R` recursion, or grab copy-ready Git recipes for soft resets, squashing, stashing, and branch cleanup.",
+    ],
+    features: [
+      "Interactive Owner, Group, and Public Read/Write/Execute matrix with live command bar",
+      "One-click presets for 644 files, 755 scripts, 600 SSH keys, 700 private dirs & 400 keys",
+      "Searchable Git recipe library covering undo, amend, stash, squash, rebase & cherry-pick",
+      "Instant one-click copy on every chmod and Git command",
+    ],
+    faqs: [
+      {
+        q: "What permissions should SSH private keys use?",
+        a: "SSH clients require strict owner-only access—use the `600` (read/write owner) or `400` (read-only owner) preset.",
+      },
+      {
+        q: "Does `git reset --soft HEAD~1` delete my code changes?",
+        a: "No. `--soft` only undoes the commit itself and leaves all your modified files staged and intact.",
+      },
+    ],
+  },
+  {
+    slug: "jsonpath-tester",
+    name: "JSONPath Query Tester",
+    tagline: "Query nested JSON payloads live with wildcards [*], slices, recursive descent (..), and filter expressions.",
+    description:
+      "Interactive browser-based JSONPath evaluator supporting dot notation, array slices, wildcards, recursive descent, and filter predicates like [?(@.rating >= 4.9)] with matched path inspection.",
+    category: "Developer Tools",
+    icon: "SearchCode",
+    badge: "New",
+    accent: ["#7c3aed", "#2563eb"],
+    keywords: [
+      "jsonpath tester online",
+      "json query evaluator",
+      "jsonpath filter expression",
+      "extract json fields",
+    ],
+    intro: [
+      "JSONPath Query Tester evaluates JSONPath expressions in real time against any pasted JSON document—showing both the matched JSON result array and the exact resolved path of every matching node.",
+      "Test wildcards (`[*]`), array slices (`[0:2]`), recursive descent (`$..rating`), and comparison filters (`[?(@.category == 'Developer')]`) with built-in one-click query examples.",
+    ],
+    features: [
+      "Live JSONPath engine supporting dot/bracket notation, [*], [start:end], and ..",
+      "Filter predicate support (==, !=, >, >=, <, <=) for querying arrays of objects",
+      "Displays both matched JSON values and resolved node paths",
+      "6 one-click quick query examples plus instant Copy Results",
+    ],
+    faqs: [
+      {
+        q: "What syntax do filter predicates use?",
+        a: "Wrap conditions in `[?(...)]` referencing the current object with `@`, e.g., `$.tools[?(@.rating >= 4.9)].name`.",
+      },
+      {
+        q: "Is my JSON payload sent to a backend?",
+        a: "No. All JSON parsing and JSONPath evaluation happen 100% locally in your browser.",
+      },
+    ],
+  },
+  {
     slug: "images-to-pdf",
     name: "Images to PDF",
     tagline: "Combine multiple PNG, JPG, or WebP images into a single clean PDF locally in your browser.",
@@ -2131,6 +2439,43 @@ export const tools: Tool[] = [
       {
         q: "Is my PDF uploaded anywhere to strip metadata?",
         a: "Never. All parsing and saving happens inside your browser's local memory.",
+      },
+    ],
+  },
+  {
+    slug: "pdf-text-extractor",
+    name: "PDF to Text & Word Counter Extractor",
+    tagline: "Extract clean selectable text page-by-page from any PDF locally, search matches, and download .txt or .md.",
+    description:
+      "Browser-native PDF text extractor powered by PDF.js with page-level filtering, live text search hit counter, word & reading-time stats, and instant .txt/.md export.",
+    category: "PDF Tools",
+    icon: "FileSearch",
+    badge: "New",
+    accent: ["#dc2626", "#2563eb"],
+    keywords: [
+      "pdf to text online",
+      "extract text from pdf",
+      "pdf word counter",
+      "local pdf text extractor",
+    ],
+    intro: [
+      "PDF to Text & Word Counter Extractor pulls clean plain text out of multi-page PDF documents right inside your browser—ideal for quoting reports, counting words, or feeding specs into editors.",
+      "Filter by individual page or combine the entire document with optional page headers, search keywords with live hit counts, and copy or download as `.txt` or `.md` with zero server uploads.",
+    ],
+    features: [
+      "Extracts text page-by-page locally via PDF.js (up to 100 pages)",
+      "Filter All Pages or inspect any single page individually",
+      "Live keyword search with match counter plus word, character & read-time stats",
+      "One-click Copy Text or download as .txt or .md",
+    ],
+    faqs: [
+      {
+        q: "Can it extract text from scanned image-only PDFs?",
+        a: "It extracts embedded selectable text layers directly from PDFs. Image-only scans require OCR before text can be selected.",
+      },
+      {
+        q: "Are my PDFs uploaded to extract text?",
+        a: "Never. Extraction runs strictly locally in your browser using PDF.js.",
       },
     ],
   },
@@ -2553,6 +2898,80 @@ export const tools: Tool[] = [
       {
         q: "What is the scope buffer percentage?",
         a: "A 15–25% buffer protects your margins against unexpected revisions, scope creep, and currency/payment gateway fees.",
+      },
+    ],
+  },
+  {
+    slug: "barcode-generator",
+    name: "Barcode Generator (Code 128, Code 39 & EAN-13)",
+    tagline: "Generate scannable vector Code 128B, Code 39, and EAN-13 retail barcodes locally with SVG & 2× PNG download.",
+    description:
+      "Standards-compliant browser-native barcode maker supporting Code 128B, Code 39, and EAN-13 (with automatic check digit calculation), custom colors, dimensions, and SVG/PNG exports.",
+    category: "Utility Tools",
+    icon: "Barcode",
+    badge: "New",
+    accent: ["#111215", "#ea580c"],
+    keywords: [
+      "barcode generator online",
+      "code 128 generator",
+      "ean 13 barcode maker",
+      "free svg barcode",
+    ],
+    intro: [
+      "Barcode Generator encodes product SKUs, shipping labels, inventory tags, and retail EAN-13 numbers into crisp, scannable vector barcodes right in your browser.",
+      "Switch between Code 128B, Code 39, and EAN-13 (with automatic modulo-10 check digit calculation), customize bar width, height, and colors, and download lossless SVG or retina 2× PNG files.",
+    ],
+    features: [
+      "Standards-compliant Code 128B, Code 39, and EAN-13 encoders built in pure TypeScript",
+      "Automatic EAN-13 check digit calculation from any 12-digit prefix",
+      "Customizable bar width, height, foreground/background colors, and human-readable label",
+      "Instant vector .SVG and 2× crisp .PNG downloads with zero watermarks",
+    ],
+    faqs: [
+      {
+        q: "Which barcode format should I choose for internal inventory or SKUs?",
+        a: "Code 128B is the most versatile and compact choice—it encodes letters, numbers, and dashes with a built-in checksum.",
+      },
+      {
+        q: "Do I need to compute the 13th EAN-13 check digit myself?",
+        a: "No. Enter any 12 digits in EAN-13 mode and the generator automatically calculates and appends the official 13th check digit.",
+      },
+    ],
+  },
+  {
+    slug: "loan-compound-calculator",
+    name: "EMI Loan & Compound Interest Calculator",
+    tagline: "Calculate monthly loan EMIs with yearly amortization tables or project compound savings growth across 5 currencies.",
+    description:
+      "Multi-currency (USD, PKR, EUR, GBP, AED) financial calculator featuring Loan/Mortgage EMI with amortization schedules and Compound Interest projections with a yearly growth chart.",
+    category: "Utility Tools",
+    icon: "Landmark",
+    badge: "New",
+    accent: ["#059669", "#ea580c"],
+    keywords: [
+      "emi loan calculator",
+      "mortgage calculator pkr usd",
+      "compound interest calculator",
+      "amortization schedule calculator",
+    ],
+    intro: [
+      "EMI Loan & Compound Interest Calculator combines two everyday financial planning models in a fast, private browser workspace supporting USD, PKR, EUR, GBP, and AED.",
+      "Compare monthly loan EMIs, total interest cost, and year-by-year principal payoff schedules—or switch tabs to project compound savings growth with monthly contributions and a visual stacked bar chart.",
+    ],
+    features: [
+      "Loan / Mortgage EMI mode with monthly payment, total interest & yearly amortization table",
+      "Compound Interest mode with initial deposit, monthly contributions & stacked bar growth chart",
+      "Multi-currency support: USD, PKR, EUR, GBP, and AED with realistic defaults",
+      "One-click Copy Summary for financial notes and comparisons",
+    ],
+    faqs: [
+      {
+        q: "How is the monthly EMI computed?",
+        a: "It uses the standard reducing-balance amortization formula: EMI = P × r × (1 + r)^n / ((1 + r)^n - 1), where r is the monthly interest rate.",
+      },
+      {
+        q: "Does the Compound Interest tab compound monthly?",
+        a: "Yes. Interest compounds monthly alongside any recurring monthly contribution you configure.",
       },
     ],
   },

@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { categoryList, tools } from "@/lib/tools";
 
-export const alt = "ZestBench — 88 Free Online Compilers, Code Visualizer, CSS, PDF & Image Tools";
+export const alt = "ZestBench — 100 Free Online Compilers, Code Visualizer, CSS, PDF & Image Tools";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

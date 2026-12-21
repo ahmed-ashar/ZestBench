@@ -1,9 +1,9 @@
-# ZestBench — Tools Expansion Roadmap (88 Tools Shipped)
+# ZestBench — Tools Expansion Roadmap (100 Tools Shipped)
 
 > **Location:** `.agents/TOOLS_ROADMAP.md`  
 > **Live Site:** https://zestbench.vercel.app/  
 > **GitHub Repo:** https://github.com/ahmed-ashar/ZestBench.git (`main` auto-deploys to Vercel)  
-> **Current Total:** **88 tools** across **7 categories** (`CSS Generators`, `Content Tools`, `Image Tools`, `Developer Tools`, `PDF Tools`, `Utility Tools`, `Online Compilers`)
+> **Current Total:** **100 tools** across **7 categories** (`CSS Generators`, `Content Tools`, `Image Tools`, `Developer Tools`, `PDF Tools`, `Utility Tools`, `Online Compilers`)
 
 ---
 
@@ -30,7 +30,7 @@
 
 ---
 
-## Completed Waves (57 → 88 Tools)
+## Completed Waves (57 → 100 Tools)
 
 ### Batch 1 — Core Developer Encoders & Converters (4 Tools · `57 → 61`)
 - [x] **1. Base64, URL & Hash Generator** (`base64-url-hash-encoder`, `Developer Tools`)
@@ -78,6 +78,24 @@
 - [x] **29. GitHub Profile README Builder** (`github-readme-builder`, `Content Tools`)
 - [x] **30. Pomodoro Focus Timer & Ambient Noise Mixer** (`pomodoro-focus-timer`, `Utility Tools`)
 - [x] **31. Freelance Hourly Rate & Project Pricing Calculator** (`freelance-rate-calculator`, `Utility Tools`)
+
+### Batch 9 — DevOps, Networking & Query Power Tools (4 Tools · `88 → 92`)
+- [x] **32. IP Subnet & CIDR Calculator** (`subnet-cidr-calculator`, `Developer Tools`)
+- [x] **33. YAML, TOML, JSON & `.env` Config Converter** (`config-format-converter`, `Developer Tools`)
+- [x] **34. Chmod & Git Command Helper** (`chmod-git-helper`, `Developer Tools`)
+- [x] **35. JSONPath Query Tester** (`jsonpath-tester`, `Developer Tools`)
+
+### Batch 10 — Visual Design, Accessibility & SVG Studio (4 Tools · `92 → 96`)
+- [x] **36. Device Mockup Generator** (`device-mockup-generator`, `Content Tools`)
+- [x] **37. Before & After Image Compare Slider** (`image-compare-slider`, `Image Tools`)
+- [x] **38. Color Blindness & Accessibility Simulator** (`color-blindness-simulator`, `Image Tools`)
+- [x] **39. SVG Wave & Background Pattern Generator** (`svg-wave-pattern-generator`, `CSS Generators`)
+
+### Batch 11 — Documents, Barcodes & Finance Utilities (4 Tools · `96 → 100`)
+- [x] **40. PDF Text Extractor & Word Counter** (`pdf-text-extractor`, `PDF Tools`)
+- [x] **41. Markdown Table Generator & CSV Importer** (`markdown-table-generator`, `Content Tools`)
+- [x] **42. Barcode Generator (CODE128, EAN-13, UPC-A)** (`barcode-generator`, `Utility Tools`)
+- [x] **43. Loan, EMI & Compound Interest Calculator** (`loan-compound-calculator`, `Utility Tools`)
 
 ---
 
