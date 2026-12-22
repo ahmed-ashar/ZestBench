@@ -62,14 +62,28 @@ async function runBrowserJs(code: string): Promise<RunOutput> {
   const errs: string[] = [];
   const started = performance.now();
 
+  const MAX_BROWSER_LOGS = 400;
+  let logsTruncated = false;
+  const pushLog = (line: string) => {
+    if (logs.length >= MAX_BROWSER_LOGS) {
+      if (!logsTruncated) {
+        logsTruncated = true;
+        logs.push("… [Console output truncated at 400 lines]");
+      }
+      return;
+    }
+    logs.push(line);
+  };
+
   const mockConsole = {
-    log: (...args: unknown[]) => logs.push(args.map(formatArg).join(" ")),
-    info: (...args: unknown[]) => logs.push(args.map(formatArg).join(" ")),
+    log: (...args: unknown[]) => pushLog(args.map(formatArg).join(" ")),
+    info: (...args: unknown[]) => pushLog(args.map(formatArg).join(" ")),
     warn: (...args: unknown[]) => errs.push("[warn] " + args.map(formatArg).join(" ")),
     error: (...args: unknown[]) => errs.push(args.map(formatArg).join(" ")),
-    table: (data: unknown) => logs.push(formatArg(data)),
+    table: (data: unknown) => pushLog(formatArg(data)),
     clear: () => {
       logs.length = 0;
+      logsTruncated = false;
     },
   };
 
@@ -301,6 +315,23 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
             text: "(program exited cleanly with no stdout output)",
           });
         }
+        const isTimeout =
+          result.exitCode === 143 ||
+          result.exitCode === 137 ||
+          result.exitCode === 124 ||
+          /time limit/i.test(result.status);
+        if (isTimeout && stdinAnalysis.readsStdin && stdinAnalysis.insideLoop) {
+          const stopTip =
+            stdinAnalysis.loopStopValue !== undefined
+              ? `End your input with ${stdinAnalysis.loopStopValue} so the loop terminates (e.g. type values one per line, ending with ${stdinAnalysis.loopStopValue}).`
+              : "Include the value that ends your loop as the final input line, or check for EOF in your loop condition (e.g. while (cin >> a && a != 0)).";
+          postItems.push({
+            kind: "hint",
+            title: "Loop timed out after input ended (EOF)",
+            text: `Your program reads input inside a loop, so once stdin ran out, the loop kept repeating until it timed out. ${stopTip}`,
+            actionLabel: "Enter loop inputs interactively",
+          });
+        }
         const timePart = typeof result.timeMs === "number" ? ` · ${result.timeMs} ms` : "";
         postItems.push({
           kind: "meta",
@@ -320,7 +351,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         setRunning(false);
       }
     },
-    [spec, running, visualizing, jsRuntime, code, pushHistory, appendEntries],
+    [spec, running, visualizing, jsRuntime, code, stdinAnalysis, pushHistory, appendEntries],
   );
 
   const startInteractiveInput = useCallback(
@@ -335,6 +366,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         expectedLines: forceMultiLine ? 1 : Math.max(1, stdinAnalysis.expectedLines),
         insideLoop: forceMultiLine ? true : stdinAnalysis.insideLoop,
         prompts: forceMultiLine ? [] : stdinAnalysis.prompts,
+        loopStopValue: forceMultiLine ? undefined : stdinAnalysis.loopStopValue,
       });
     },
     [spec, running, visualizing, jsRuntime, stdinAnalysis, appendEntries],
@@ -353,7 +385,10 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     setInputSession((prev) => {
       if (!prev) return null;
       const idx = prev.collectedLines.length;
-      const detected = prev.prompts[idx];
+      const detected =
+        prev.insideLoop && prev.prompts.length > 0
+          ? prev.prompts[idx % prev.prompts.length]
+          : prev.prompts[idx];
       const label = detected
         ? detected.endsWith(":")
           ? `${detected} `
@@ -377,7 +412,10 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
 
       if (includeDraft) {
         const idx = inputSession.collectedLines.length;
-        const detected = inputSession.prompts[idx];
+        const detected =
+          inputSession.insideLoop && inputSession.prompts.length > 0
+            ? inputSession.prompts[idx % inputSession.prompts.length]
+            : inputSession.prompts[idx];
         const label = detected
           ? detected.endsWith(":")
             ? `${detected} `
@@ -1028,7 +1066,16 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               <textarea
                 ref={textareaRef}
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setCode(next);
+                  if (activeExample >= 0 && presetStdin) {
+                    const ex = spec.examples[activeExample];
+                    if (ex?.stdin && presetStdin === ex.stdin && analyzeStdinNeeds(next).insideLoop) {
+                      setPresetStdin("");
+                    }
+                  }
+                }}
                 onKeyDown={handleKeyDown}
                 spellCheck={false}
                 autoCapitalize="off"
@@ -1071,6 +1118,10 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               onClearQueuedStdin={() => {
                 setPresetStdin("");
                 toast("Cleared preset input — Run will prompt you interactively");
+              }}
+              onRetryInteractiveInput={() => {
+                setPresetStdin("");
+                startInteractiveInput(false);
               }}
               onSubmitInputLine={handleSubmitInputLine}
               onFinishInputSession={handleFinishInputSession}

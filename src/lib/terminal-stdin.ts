@@ -5,6 +5,7 @@ export type StdinAnalysis = {
   insideLoop: boolean;
   expectedLines: number;
   prompts: string[];
+  loopStopValue?: string;
 };
 
 const STDIN_LINE_RE =
@@ -45,6 +46,58 @@ function extractPromptFromLine(line: string): string | null {
   return null;
 }
 
+function extractSingleInputVar(line: string): string | null {
+  // C++: cin >> a; (ensure single extraction, not cin >> a >> b)
+  const cppMatches = [...line.matchAll(/>>\s*([A-Za-z_]\w*)/g)];
+  if (/\bcin\s*>>/.test(line) && cppMatches.length === 1) {
+    return cppMatches[0][1];
+  }
+  // C: scanf("%d", &a)
+  const cMatches = [...line.matchAll(/&\s*([A-Za-z_]\w*)/g)];
+  if (/\bscanf(?:_s)?\s*\(/.test(line) && cMatches.length === 1) {
+    return cMatches[0][1];
+  }
+  // Python / Java / C# / JS assignment: a = int(input(...)) or a = sc.nextInt()
+  const assignMatch = line.match(/^\s*(?:(?:int|long|double|float|string|String|var|let|const|auto)\s+)?([A-Za-z_]\w*)\s*=/);
+  if (assignMatch?.[1]) {
+    return assignMatch[1];
+  }
+  return null;
+}
+
+function detectLoopStopValue(cleanedSource: string, inputVar: string | null): string | undefined {
+  if (!inputVar) return undefined;
+  const escapedVar = inputVar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  // Match `while (a != 0)` / `while (0 != a)` / `while a != 0:` / `if (a == 0) break` / `if a == "quit": break`
+  const patterns = [
+    new RegExp(
+      `\\bwhile\\s*\\(?\\s*${escapedVar}\\s*(?:!=|!==)\\s*(-?\\d+(?:\\.\\d+)?|'(?:[^'\\\\]|\\\\.)'|"(?:[^"\\\\]|\\\\.)")\\s*\\)?`,
+    ),
+    new RegExp(
+      `\\bwhile\\s*\\(?\\s*(-?\\d+(?:\\.\\d+)?|'(?:[^'\\\\]|\\\\.)'|"(?:[^"\\\\]|\\\\.)")\\s*(?:!=|!==)\\s*${escapedVar}\\s*\\)?`,
+    ),
+    new RegExp(
+      `\\bif\\s*\\(?\\s*${escapedVar}\\s*(?:==|===)\\s*(-?\\d+(?:\\.\\d+)?|'(?:[^'\\\\]|\\\\.)'|"(?:[^"\\\\]|\\\\.)")\\s*\\)?\\s*(?:\\{\\s*)?:?\\s*\\bbreak\\b`,
+    ),
+  ];
+
+  for (const re of patterns) {
+    const match = cleanedSource.match(re);
+    if (match?.[1]) {
+      const raw = match[1].trim();
+      if (
+        (raw.startsWith("'") && raw.endsWith("'")) ||
+        (raw.startsWith('"') && raw.endsWith('"'))
+      ) {
+        return raw.slice(1, -1);
+      }
+      return raw;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Inspect source code to see whether it reads from stdin, estimate how many
  * interactive input lines it expects, and extract nearby prompt strings.
@@ -59,7 +112,10 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
   let braceDepth = 0;
   const loopBraceThresholds: number[] = [];
   let pendingIndentLoop: number | null = null;
+  let pendingBraceLoop = false;
+  let singleLineLoopNext = false;
   const prompts: string[] = [];
+  const loopInputVars: string[] = [];
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
@@ -71,15 +127,38 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
       pendingIndentLoop = null;
     }
 
-    const isLoopHeader = /^(?:for|while|loop|until)\b/.test(trimmed);
+    // Handle Allman-style `{` on the line after `do`, `while (...)`, or `for (...)`
+    if (pendingBraceLoop) {
+      if (trimmed.startsWith("{")) {
+        loopBraceThresholds.push(braceDepth);
+        pendingBraceLoop = false;
+      } else {
+        // Single-statement loop body without braces
+        singleLineLoopNext = true;
+        pendingBraceLoop = false;
+      }
+    }
+
+    // Match for/while/do/loop/until/repeat headers (but NOT `} while (...);` closing a do-while)
+    const isDoWhileCloser = /^\}\s*while\b/.test(trimmed);
+    const isLoopHeader =
+      !isDoWhileCloser && /^(?:for|while|do|loop|until|repeat)\b/.test(trimmed);
     const opens = (trimmed.match(/\{/g) ?? []).length;
     const closes = (trimmed.match(/\}/g) ?? []).length;
 
     if (isLoopHeader) {
       if (opens > 0) {
         loopBraceThresholds.push(braceDepth);
-      } else if (trimmed.endsWith(":") || /\bdo\b/.test(trimmed)) {
-        pendingIndentLoop = indent;
+      } else if (trimmed.endsWith(":") || /\bdo\s*$/.test(trimmed)) {
+        // `do` alone on a line in C/C++/Java vs Ruby/Bash `... do`
+        if (/^do\s*$/.test(trimmed)) {
+          pendingBraceLoop = true;
+        } else {
+          pendingIndentLoop = indent;
+        }
+      } else if (!trimmed.endsWith(";")) {
+        // Brace on next line (Allman style) or single-statement loop body
+        pendingBraceLoop = true;
       }
     }
 
@@ -90,7 +169,10 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
     ) {
       loopBraceThresholds.pop();
     }
-    loopDepth = loopBraceThresholds.length + (pendingIndentLoop !== null ? 1 : 0);
+    loopDepth =
+      loopBraceThresholds.length +
+      (pendingIndentLoop !== null ? 1 : 0) +
+      (singleLineLoopNext ? 1 : 0);
 
     // Avoid false positive on Scanner declaration itself if `.next*()` also exists later
     const isScannerInitOnly =
@@ -99,7 +181,11 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
 
     if (STDIN_LINE_RE.test(trimmed) && !isScannerInitOnly) {
       readCount++;
-      if (loopDepth > 0) insideLoop = true;
+      if (loopDepth > 0 || isLoopHeader) {
+        insideLoop = true;
+        const v = extractSingleInputVar(trimmed);
+        if (v) loopInputVars.push(v);
+      }
 
       const inlinePrompt =
         extractPromptFromLine(trimmed) ||
@@ -108,17 +194,27 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
 
       prompts.push(inlinePrompt || "");
     }
+
+    if (singleLineLoopNext) {
+      singleLineLoopNext = false;
+    }
   }
 
   // Fallback if Java uses Scanner(System.in) without matched `.next` call
   const hasScannerOnly = readCount === 0 && /\bScanner\s*\(\s*System\.in\s*\)/.test(cleaned);
   const readsStdin = readCount > 0 || hasScannerOnly;
 
+  const loopStopValue =
+    insideLoop && readCount === 1 && loopInputVars.length === 1
+      ? detectLoopStopValue(cleaned, loopInputVars[0])
+      : undefined;
+
   return {
     readsStdin,
     insideLoop,
     expectedLines: readsStdin ? Math.max(1, Math.min(readCount || 1, 8)) : 0,
     prompts,
+    loopStopValue,
   };
 }
 

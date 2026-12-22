@@ -33,6 +33,7 @@ export type TerminalEntryInput =
   | { kind: "compile"; text: string }
   | { kind: "stderr"; text: string }
   | { kind: "error"; title: string; text: string }
+  | { kind: "hint"; title: string; text: string; actionLabel?: string }
   | { kind: "meta"; text: string; ok: boolean }
   | { kind: "system"; text: string };
 
@@ -44,6 +45,7 @@ export type TerminalInputSession = {
   expectedLines: number;
   insideLoop: boolean;
   prompts: string[];
+  loopStopValue?: string;
 };
 
 type CompilerTerminalProps = {
@@ -57,6 +59,7 @@ type CompilerTerminalProps = {
   stdinAnalysis: StdinAnalysis;
   inputSession: TerminalInputSession | null;
   onClearQueuedStdin: () => void;
+  onRetryInteractiveInput: () => void;
   onSubmitInputLine: (line: string) => void;
   onFinishInputSession: (currentDraft: string) => void;
   onCancelInputSession: () => void;
@@ -78,6 +81,7 @@ export function CompilerTerminal({
   stdinAnalysis,
   inputSession,
   onClearQueuedStdin,
+  onRetryInteractiveInput,
   onSubmitInputLine,
   onFinishInputSession,
   onCancelInputSession,
@@ -128,7 +132,10 @@ export function CompilerTerminal({
   const currentPromptLabel = (() => {
     if (!inputSession) return "";
     const idx = inputSession.collectedLines.length;
-    const detected = inputSession.prompts[idx];
+    const detected =
+      inputSession.insideLoop && inputSession.prompts.length > 0
+        ? inputSession.prompts[idx % inputSession.prompts.length]
+        : inputSession.prompts[idx];
     if (detected) return detected.endsWith(":") ? `${detected} ` : `${detected}: `;
     if (inputSession.insideLoop) return `stdin[${idx + 1}] › `;
     if (inputSession.expectedLines > 1) {
@@ -176,6 +183,17 @@ export function CompilerTerminal({
         if (inputSession.insideLoop && val === "" && inputSession.collectedLines.length > 0) {
           onFinishInputSession("");
           return;
+        }
+        // In loop mode with a detected stop sentinel (e.g. `while (a != 0)`), entering that stop value finishes and runs immediately
+        if (inputSession.insideLoop && inputSession.loopStopValue !== undefined && val.trim() !== "") {
+          const tokens = val.trim().split(/\s+/);
+          if (
+            val.trim() === inputSession.loopStopValue ||
+            tokens[tokens.length - 1] === inputSession.loopStopValue
+          ) {
+            onFinishInputSession(val);
+            return;
+          }
         }
         const nextCount = inputSession.collectedLines.length + 1;
         if (!inputSession.insideLoop && nextCount >= inputSession.expectedLines) {
@@ -297,7 +315,10 @@ export function CompilerTerminal({
       <div
         ref={scrollRef}
         onClick={handleTerminalClick}
-        className="flex min-h-[340px] flex-1 cursor-text flex-col overflow-auto bg-[#0c0e13] p-4 font-mono text-[13px] leading-relaxed text-zinc-100"
+        className={cn(
+          "flex min-h-[340px] flex-1 cursor-text flex-col overflow-auto bg-[#0c0e13] p-4 font-mono text-[13px] leading-relaxed text-zinc-100",
+          !fullscreen && "max-h-[460px] lg:max-h-[560px]",
+        )}
       >
         {/* Welcome Banner when terminal is empty */}
         {entries.length === 0 && !running && !visualizing && !inputSession ? (
@@ -393,6 +414,32 @@ export function CompilerTerminal({
                 </div>
               );
             }
+            if (entry.kind === "hint") {
+              return (
+                <div
+                  key={entry.id}
+                  className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 font-sans text-xs text-amber-200"
+                >
+                  <p className="font-bold text-amber-300">{entry.title}</p>
+                  <p className="mt-0.5 whitespace-pre-wrap break-words leading-relaxed text-amber-100/90">
+                    {entry.text}
+                  </p>
+                  {entry.actionLabel ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRetryInteractiveInput();
+                      }}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-brand-700"
+                    >
+                      <Play className="h-3 w-3 fill-current" />
+                      {entry.actionLabel}
+                    </button>
+                  ) : null}
+                </div>
+              );
+            }
             if (entry.kind === "meta") {
               return (
                 <p
@@ -449,7 +496,9 @@ export function CompilerTerminal({
                   aria-label="Terminal standard input"
                   placeholder={
                     inputSession.insideLoop
-                      ? "Type input line & press Enter (blank Enter or Ctrl+D to run)"
+                      ? inputSession.loopStopValue !== undefined
+                        ? `Type value & Enter (type ${inputSession.loopStopValue} to finish & run)`
+                        : "Type value & Enter (blank Enter or Run when done)"
                       : "Type input value & press Enter…"
                   }
                   className="min-w-0 flex-1 border-0 bg-transparent font-mono text-[13px] text-sky-200 caret-brand-400 placeholder:text-zinc-500 !outline-none focus:ring-0"
@@ -458,12 +507,30 @@ export function CompilerTerminal({
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/20 pt-2 text-[10.5px] text-zinc-400">
                 <span>
                   {inputSession.insideLoop
-                    ? "Enter = add line · Empty Enter / Ctrl+D = run"
+                    ? inputSession.loopStopValue !== undefined
+                      ? `Loop detected · Enter adds next value · Type ${inputSession.loopStopValue} to stop & run`
+                      : "Loop detected · Enter = add line · Empty Enter / Ctrl+D = run"
                     : inputSession.expectedLines > 1
                       ? "Enter = next value · Shift+Enter = extra line · Ctrl+D = run now"
                       : "Enter = send & run · Shift+Enter = add another line"}
                 </span>
                 <div className="flex items-center gap-1.5">
+                  {inputSession.insideLoop ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const val = draft;
+                        setDraft("");
+                        if (val.trim() !== "") {
+                          onSubmitInputLine(val);
+                        }
+                        requestAnimationFrame(() => inputRef.current?.focus());
+                      }}
+                      className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-sans text-[10.5px] font-bold text-amber-200 transition hover:bg-amber-500/25"
+                    >
+                      + Add line
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => {

@@ -151,8 +151,8 @@ async function runGodbolt(
           : NaN;
 
     let status = "Accepted";
-    if (data.timedOut) {
-      status = "Time Limit Exceeded";
+    if (data.timedOut || exitCode === 143 || exitCode === 137 || exitCode === 124) {
+      status = data.timedOut ? "Time Limit Exceeded" : `Time Limit Exceeded (code ${exitCode})`;
     } else if (!didExecute) {
       status = "Compilation Error";
     } else if (exitCode !== 0) {
@@ -326,11 +326,17 @@ async function runWandbox(
       }
 
       const exitCode = Number(data.status ?? "0");
+      const isTimeoutCode = exitCode === 143 || exitCode === 137 || exitCode === 124;
       return {
         stdout: data.program_output ?? "",
         stderr: data.program_error ?? "",
         compileOutput: [data.compiler_error, data.compiler_output].filter(Boolean).join("\n"),
-        status: exitCode === 0 ? "Accepted" : `Exited with code ${exitCode}`,
+        status:
+          exitCode === 0
+            ? "Accepted"
+            : isTimeoutCode
+              ? `Time Limit Exceeded (code ${exitCode})`
+              : `Exited with code ${exitCode}`,
         exitCode: Number.isFinite(exitCode) ? exitCode : 1,
         timeMs: Date.now() - started,
         engine: "Wandbox",
