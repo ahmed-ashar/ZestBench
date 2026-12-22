@@ -45,6 +45,8 @@ export type TerminalInputSession = {
   expectedLines: number;
   insideLoop: boolean;
   prompts: string[];
+  headerPrompt?: string;
+  tokenReads?: boolean;
   loopStopValue?: string;
   dynamicLoop?: DynamicLoopSpec;
 };
@@ -132,9 +134,18 @@ export function CompilerTerminal({
     }
   };
 
+  const collectedTokenCount = (() => {
+    if (!inputSession) return 0;
+    if (!inputSession.tokenReads) return inputSession.collectedLines.length;
+    return inputSession.collectedLines.reduce((acc, ln) => {
+      const toks = ln.trim().split(/\s+/).filter(Boolean).length;
+      return acc + Math.max(1, toks);
+    }, 0);
+  })();
+
   const currentPromptLabel = (() => {
     if (!inputSession) return "";
-    const idx = inputSession.collectedLines.length;
+    const idx = inputSession.tokenReads ? collectedTokenCount : inputSession.collectedLines.length;
     const detected =
       inputSession.insideLoop && inputSession.prompts.length > 0
         ? inputSession.prompts[idx % inputSession.prompts.length]
@@ -145,6 +156,12 @@ export function CompilerTerminal({
         return `${clean} (${idx + 1}/${inputSession.expectedLines}): `;
       }
       return `${clean}: `;
+    }
+    if (inputSession.headerPrompt) {
+      if (!inputSession.insideLoop && inputSession.expectedLines > 1) {
+        return `[${idx + 1}/${inputSession.expectedLines}] › `;
+      }
+      return "› ";
     }
     if (inputSession.insideLoop) return `stdin[${idx + 1}] › `;
     if (inputSession.expectedLines > 1) {
@@ -204,7 +221,10 @@ export function CompilerTerminal({
             return;
           }
         }
-        const nextCount = inputSession.collectedLines.length + 1;
+        const addedTokens = inputSession.tokenReads
+          ? Math.max(1, val.trim().split(/\s+/).filter(Boolean).length)
+          : 1;
+        const nextCount = collectedTokenCount + addedTokens;
         if (!inputSession.insideLoop && nextCount >= inputSession.expectedLines) {
           onFinishInputSession(val);
         } else {
@@ -494,81 +514,31 @@ export function CompilerTerminal({
         {/* Live Inline Prompt (either Interactive STDIN mode OR Shell Prompt mode) */}
         {!running && !visualizing ? (
           inputSession ? (
-            <div className="mt-2.5 space-y-2 rounded-xl border border-amber-500/35 bg-amber-500/[0.06] p-2.5">
-              <div className="flex items-center gap-1.5">
-                <span className="shrink-0 select-none font-bold text-amber-300">
-                  {currentPromptLabel}
-                </span>
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  aria-label="Terminal standard input"
-                  placeholder={
-                    inputSession.insideLoop
-                      ? inputSession.loopStopValue !== undefined
-                        ? `Type value & Enter (type ${inputSession.loopStopValue} to finish & run)`
-                        : "Type value & Enter (blank Enter or Run when done)"
-                      : "Type input value & press Enter…"
-                  }
-                  className="min-w-0 flex-1 border-0 bg-transparent font-mono text-[13px] text-sky-200 caret-brand-400 placeholder:text-zinc-500 !outline-none focus:ring-0"
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/20 pt-2 text-[10.5px] text-zinc-400">
-                <span>
-                  {inputSession.insideLoop
+            <div className="mt-1.5 flex items-center gap-1.5 pl-1">
+              <span className="shrink-0 select-none font-bold text-amber-300">
+                {currentPromptLabel}
+              </span>
+              <input
+                ref={inputRef}
+                type="text"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={handleKeyDown}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                aria-label="Terminal standard input"
+                placeholder={
+                  inputSession.insideLoop
                     ? inputSession.loopStopValue !== undefined
-                      ? `Loop detected · Enter adds next value · Type ${inputSession.loopStopValue} to stop & run`
-                      : "Loop detected · Enter = add line · Empty Enter / Ctrl+D = run"
-                    : inputSession.expectedLines > 1
-                      ? "Enter = next value · Shift+Enter = extra line · Ctrl+D = run now"
-                      : "Enter = send & run · Shift+Enter = add another line"}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {inputSession.insideLoop ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const val = draft;
-                        setDraft("");
-                        if (val.trim() !== "") {
-                          onSubmitInputLine(val);
-                        }
-                        requestAnimationFrame(() => inputRef.current?.focus());
-                      }}
-                      className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-sans text-[10.5px] font-bold text-amber-200 transition hover:bg-amber-500/25"
-                    >
-                      + Add line
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const val = draft;
-                      setDraft("");
-                      onFinishInputSession(val);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-2 py-0.5 font-sans text-[10.5px] font-bold text-white transition hover:bg-brand-700"
-                  >
-                    <Play className="h-2.5 w-2.5 fill-current" /> Run
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDraft("");
-                      onCancelInputSession();
-                    }}
-                    className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-sans text-[10.5px] font-semibold text-zinc-300 transition hover:text-white"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
+                      ? `Type value & Enter (${inputSession.loopStopValue} to stop)`
+                      : "Type value & Enter (empty Enter to run)"
+                    : inputSession.tokenReads && inputSession.expectedLines > 1
+                      ? "Type value (or space-separated values) & press Enter…"
+                      : "Type input & press Enter…"
+                }
+                className="min-w-0 flex-1 border-0 bg-transparent font-mono text-[13px] text-sky-200 caret-brand-400 placeholder:text-zinc-600 !outline-none focus:ring-0"
+              />
             </div>
           ) : (
             <div className="mt-2.5 flex items-center gap-1.5 pt-1">
@@ -608,30 +578,87 @@ export function CompilerTerminal({
         ) : null}
       </div>
 
-      {/* Bottom Metrics & Quick Commands Bar */}
+      {/* Bottom Metrics / Active Input Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 bg-[#0a0b0f] px-4 py-2 font-mono text-[10.5px] text-zinc-400">
-        <div className="flex flex-wrap items-center gap-3">
-          {lastMetrics && typeof lastMetrics.timeMs === "number" ? (
-            <span className="inline-flex items-center gap-1">
-              <Clock className="h-3 w-3 text-brand-400" /> {lastMetrics.timeMs} ms
+        {inputSession && !running && !visualizing ? (
+          <>
+            <span className="text-zinc-400">
+              {inputSession.insideLoop
+                ? inputSession.loopStopValue !== undefined
+                  ? `Loop · Enter adds value · ${inputSession.loopStopValue} runs`
+                  : "Loop · Enter = add line · Empty Enter = run"
+                : inputSession.tokenReads && inputSession.expectedLines > 1
+                  ? `${Math.min(collectedTokenCount, inputSession.expectedLines)}/${inputSession.expectedLines} values · Enter per line or space-separated`
+                  : inputSession.expectedLines > 1
+                    ? `${inputSession.collectedLines.length}/${inputSession.expectedLines} inputs · Enter = next`
+                    : "Enter = send & run · Esc = cancel"}
             </span>
-          ) : null}
-          {lastMetrics && typeof lastMetrics.memoryKb === "number" ? (
-            <span className="inline-flex items-center gap-1">
-              <Cpu className="h-3 w-3 text-brand-400" /> {(lastMetrics.memoryKb / 1024).toFixed(1)} MB
-            </span>
-          ) : null}
-          {!lastMetrics ? (
+            <div className="flex items-center gap-1.5">
+              {inputSession.insideLoop ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const val = draft;
+                    setDraft("");
+                    if (val.trim() !== "") {
+                      onSubmitInputLine(val);
+                    }
+                    requestAnimationFrame(() => inputRef.current?.focus());
+                  }}
+                  className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-sans text-[10.5px] font-bold text-amber-200 transition hover:bg-amber-500/25"
+                >
+                  + Add line
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  const val = draft;
+                  setDraft("");
+                  onFinishInputSession(val);
+                }}
+                className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-2 py-0.5 font-sans text-[10.5px] font-bold text-white transition hover:bg-brand-700"
+              >
+                <Play className="h-2.5 w-2.5 fill-current" /> Run
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft("");
+                  onCancelInputSession();
+                }}
+                className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-sans text-[10.5px] font-semibold text-zinc-300 transition hover:text-white"
+              >
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              {lastMetrics && typeof lastMetrics.timeMs === "number" ? (
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3 w-3 text-brand-400" /> {lastMetrics.timeMs} ms
+                </span>
+              ) : null}
+              {lastMetrics && typeof lastMetrics.memoryKb === "number" ? (
+                <span className="inline-flex items-center gap-1">
+                  <Cpu className="h-3 w-3 text-brand-400" /> {(lastMetrics.memoryKb / 1024).toFixed(1)} MB
+                </span>
+              ) : null}
+              {!lastMetrics ? (
+                <span className="text-zinc-500">
+                  Try: <button type="button" onClick={() => onShellCommand("run")} className="text-zinc-300 underline decoration-zinc-700 underline-offset-2 hover:text-brand-300">run</button> ·{" "}
+                  <button type="button" onClick={() => onShellCommand("input")} className="text-zinc-300 underline decoration-zinc-700 underline-offset-2 hover:text-brand-300">input</button> ·{" "}
+                  <button type="button" onClick={() => onShellCommand("help")} className="text-zinc-300 underline decoration-zinc-700 underline-offset-2 hover:text-brand-300">help</button>
+                </span>
+              ) : null}
+            </div>
             <span className="text-zinc-500">
-              Try: <button type="button" onClick={() => onShellCommand("run")} className="text-zinc-300 underline decoration-zinc-700 underline-offset-2 hover:text-brand-300">run</button> ·{" "}
-              <button type="button" onClick={() => onShellCommand("input")} className="text-zinc-300 underline decoration-zinc-700 underline-offset-2 hover:text-brand-300">input</button> ·{" "}
-              <button type="button" onClick={() => onShellCommand("help")} className="text-zinc-300 underline decoration-zinc-700 underline-offset-2 hover:text-brand-300">help</button>
+              {lastMetrics ? `Engine: ${lastMetrics.engine}` : `${spec.filename} · Interactive`}
             </span>
-          ) : null}
-        </div>
-        <span className="text-zinc-500">
-          {lastMetrics ? `Engine: ${lastMetrics.engine}` : `${spec.filename} · Interactive`}
-        </span>
+          </>
+        )}
       </div>
     </div>
   );

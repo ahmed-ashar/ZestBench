@@ -18,6 +18,7 @@ import {
   Share2,
   Terminal,
   Upload,
+  Wand2,
   XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -30,6 +31,7 @@ import {
   type TerminalInputSession,
 } from "@/components/tools/compiler-terminal";
 import { CopyButton, Segmented, Spinner, useToast } from "@/components/ui";
+import { formatCompilerCode } from "@/lib/code-formatter";
 import { buildShareUrl, readShareFromHash } from "@/lib/code-share";
 import { getCompilerBySlug } from "@/lib/compilers";
 import { visualizeJavaScript } from "@/lib/js-visualizer";
@@ -284,7 +286,12 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const executeRun = useCallback(
     async (
       effectiveStdin: string,
-      opts?: { skipCommandHeader?: boolean; echoStdin?: boolean; commandLabel?: string },
+      opts?: {
+        skipCommandHeader?: boolean;
+        echoStdin?: boolean;
+        commandLabel?: string;
+        shownHeaderPrompt?: string;
+      },
     ) => {
       if (!spec || running || visualizing) return;
       setRunning(true);
@@ -340,8 +347,16 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         if (result.compileOutput) {
           postItems.push({ kind: "compile", text: result.compileOutput });
         }
-        if (result.stdout) {
-          postItems.push({ kind: "stdout", text: result.stdout });
+        let terminalStdout = result.stdout;
+        if (terminalStdout && opts?.shownHeaderPrompt) {
+          const prefix = opts.shownHeaderPrompt.trim();
+          const trimmedStart = terminalStdout.trimStart();
+          if (prefix && trimmedStart.startsWith(prefix)) {
+            terminalStdout = trimmedStart.slice(prefix.length).replace(/^[ \t]*\r?\n?/, "");
+          }
+        }
+        if (terminalStdout) {
+          postItems.push({ kind: "stdout", text: terminalStdout });
         }
         if (result.stderr) {
           postItems.push({ kind: "stderr", text: result.stderr });
@@ -398,13 +413,22 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       if (!spec || running || visualizing) return;
       const cmdText = getShellCommand(spec, jsRuntime);
       setTrace(null);
-      appendEntries([{ kind: "command", promptTag: `zestbench@${spec.id}`, text: cmdText }]);
+      const headerPrompt = forceMultiLine ? undefined : stdinAnalysis.headerPrompt;
+      const initialEntries: TerminalEntryInput[] = [
+        { kind: "command", promptTag: `zestbench@${spec.id}`, text: cmdText },
+      ];
+      if (headerPrompt) {
+        initialEntries.push({ kind: "stdout", text: headerPrompt });
+      }
+      appendEntries(initialEntries);
       setInputSession({
         command: cmdText,
         collectedLines: [],
         expectedLines: forceMultiLine ? 1 : Math.max(1, stdinAnalysis.expectedLines),
         insideLoop: forceMultiLine ? true : stdinAnalysis.insideLoop,
         prompts: forceMultiLine ? [] : stdinAnalysis.prompts,
+        headerPrompt,
+        tokenReads: forceMultiLine ? false : stdinAnalysis.tokenReads,
         loopStopValue: forceMultiLine ? undefined : stdinAnalysis.loopStopValue,
         dynamicLoop: forceMultiLine ? undefined : stdinAnalysis.dynamicLoop,
       });
@@ -433,7 +457,13 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const handleSubmitInputLine = useCallback(
     (line: string) => {
       if (!inputSession) return;
-      const idx = inputSession.collectedLines.length;
+      const tokenIdx = inputSession.tokenReads
+        ? inputSession.collectedLines.reduce(
+            (acc, ln) => acc + Math.max(1, ln.trim().split(/\s+/).filter(Boolean).length),
+            0,
+          )
+        : inputSession.collectedLines.length;
+      const idx = tokenIdx;
       const detected =
         inputSession.insideLoop && inputSession.prompts.length > 0
           ? inputSession.prompts[idx % inputSession.prompts.length]
@@ -443,15 +473,19 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         ? !inputSession.insideLoop && inputSession.expectedLines > 1
           ? `${clean} (${idx + 1}/${inputSession.expectedLines}): `
           : `${clean}: `
-        : !inputSession.insideLoop && inputSession.expectedLines > 1
-          ? `input (${idx + 1}/${inputSession.expectedLines}) › `
-          : `stdin[${idx + 1}] › `;
+        : inputSession.headerPrompt
+          ? !inputSession.insideLoop && inputSession.expectedLines > 1
+            ? `[${idx + 1}/${inputSession.expectedLines}] › `
+            : "› "
+          : !inputSession.insideLoop && inputSession.expectedLines > 1
+            ? `input (${idx + 1}/${inputSession.expectedLines}) › `
+            : `stdin[${idx + 1}] › `;
       appendEntries([{ kind: "stdin", label, text: line }]);
 
       const nextLines = [...inputSession.collectedLines, line];
 
       // If this line supplies the count variable for a dynamic loop (e.g. `cin >> n; for (i=0; i<n; i++)`), lock in exact expectedLines
-      if (inputSession.dynamicLoop && idx === inputSession.dynamicLoop.countLineIndex) {
+      if (inputSession.dynamicLoop && inputSession.collectedLines.length === inputSession.dynamicLoop.countLineIndex) {
         const parsedCount = Number(line.trim());
         if (Number.isInteger(parsedCount) && parsedCount >= 0 && parsedCount <= 30) {
           const totalExpected =
@@ -460,8 +494,12 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
             inputSession.dynamicLoop.baseLinesAfter;
 
           if (totalExpected <= nextLines.length) {
+            const shownHeaderPrompt = inputSession.headerPrompt;
             setInputSession(null);
-            void executeRun(nextLines.join("\n") + "\n", { skipCommandHeader: true });
+            void executeRun(nextLines.join("\n") + "\n", {
+              skipCommandHeader: true,
+              shownHeaderPrompt,
+            });
             return;
           }
 
@@ -503,7 +541,12 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         : [...inputSession.collectedLines];
 
       if (includeDraft) {
-        const idx = inputSession.collectedLines.length;
+        const idx = inputSession.tokenReads
+          ? inputSession.collectedLines.reduce(
+              (acc, ln) => acc + Math.max(1, ln.trim().split(/\s+/).filter(Boolean).length),
+              0,
+            )
+          : inputSession.collectedLines.length;
         const detected =
           inputSession.insideLoop && inputSession.prompts.length > 0
             ? inputSession.prompts[idx % inputSession.prompts.length]
@@ -513,15 +556,20 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
           ? !inputSession.insideLoop && inputSession.expectedLines > 1
             ? `${clean} (${idx + 1}/${inputSession.expectedLines}): `
             : `${clean}: `
-          : !inputSession.insideLoop && inputSession.expectedLines > 1
-            ? `input (${idx + 1}/${inputSession.expectedLines}) › `
-            : "stdin › ";
+          : inputSession.headerPrompt
+            ? !inputSession.insideLoop && inputSession.expectedLines > 1
+              ? `[${idx + 1}/${inputSession.expectedLines}] › `
+              : "› "
+            : !inputSession.insideLoop && inputSession.expectedLines > 1
+              ? `input (${idx + 1}/${inputSession.expectedLines}) › `
+              : "stdin › ";
         appendEntries([{ kind: "stdin", label, text: currentDraft || "(empty)" }]);
       }
 
       const finalStdin = allLines.join("\n") + (allLines.length > 0 ? "\n" : "");
+      const shownHeaderPrompt = inputSession.headerPrompt;
       setInputSession(null);
-      void executeRun(finalStdin, { skipCommandHeader: true });
+      void executeRun(finalStdin, { skipCommandHeader: true, shownHeaderPrompt });
     },
     [inputSession, appendEntries, executeRun],
   );
@@ -812,10 +860,25 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     );
   }
 
+  const handleFormat = () => {
+    const formatted = formatCompilerCode(code, spec.id);
+    if (formatted === code) {
+      toast("Code is already cleanly formatted");
+      return;
+    }
+    setCode(formatted);
+    toast(`Formatted ${spec.filename}`);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       void handleRun();
+      return;
+    }
+    if (e.shiftKey && e.altKey && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      handleFormat();
       return;
     }
     if (e.key === "Tab") {
@@ -900,6 +963,15 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
             <span className="rounded-full border border-brand-500/30 bg-brand-500/10 px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-brand-700 dark:text-brand-300">
               {spec.version}
             </span>
+
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={handleFormat}
+              title="Format & auto-indent code (Shift+Alt+F)"
+            >
+              <Wand2 className="h-3.5 w-3.5 text-brand-500" /> Format
+            </button>
 
             {spec.supportsBrowserSandbox ? (
               <Segmented

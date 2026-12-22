@@ -13,6 +13,8 @@ export type StdinAnalysis = {
   insideLoop: boolean;
   expectedLines: number;
   prompts: string[];
+  headerPrompt?: string;
+  tokenReads: boolean;
   loopStopValue?: string;
   dynamicLoop?: DynamicLoopSpec;
 };
@@ -21,6 +23,11 @@ const MAX_FIXED_INTERACTIVE_LINES = 30;
 
 const STDIN_LINE_RE =
   /\bcin\s*>>|\b(scanf|scanf_s|getline|getchar|fgets|gets|readLine|ReadLine|readln|readlnOrNull|read_line|Scan|Scanln|Scanf)\b|\bScanner\s*\(\s*System\.in\s*\)|\.\s*next(?:Line|Int|Double|Float|Long|Boolean)?\s*\(|(?:^|[^A-Za-z0-9_.])(?:input|prompt)\s*\(/;
+
+const LINE_ORIENTED_STDIN_RE =
+  /\b(getline|fgets|gets|readLine|ReadLine|readln|readlnOrNull|read_line)\b|\.\s*nextLine\s*\(|(?:^|[^A-Za-z0-9_.])(?:input|prompt)\s*\(/;
+const TOKEN_ORIENTED_STDIN_RE =
+  /\bcin\s*>>|\b(?:scanf|scanf_s|Scan|Scanf)\b|\.\s*next(?:Int|Double|Float|Long|Boolean)\s*\(/;
 
 function stripCommentsPreserveLines(source: string): string {
   // Replace block comments with equivalent newlines so line indices stay intact
@@ -260,6 +267,9 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
 
   let readCount = 0;
   let insideUnboundedLoop = false;
+  let hasTokenRead = false;
+  let hasLineRead = false;
+  let headerPrompt: string | undefined;
   let braceDepth = 0;
   const loopStack: ActiveLoopFrame[] = [];
   let pendingBraceLoop: LoopBoundInfo | null = null;
@@ -402,12 +412,28 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
 
     if (STDIN_LINE_RE.test(trimmed) && !isScannerInitOnly) {
       readCount++;
+      if (TOKEN_ORIENTED_STDIN_RE.test(trimmed)) hasTokenRead = true;
+      if (LINE_ORIENTED_STDIN_RE.test(trimmed)) hasLineRead = true;
+
       const inlinePrompt =
         extractPromptFromLine(trimmed) ||
         (i > 0 ? extractPromptFromLine(lines[i - 1].trim()) : null) ||
         (i > 1 && !lines[i - 1].trim() ? extractPromptFromLine(lines[i - 2].trim()) : null) ||
         "";
       rawPrompts.push(inlinePrompt);
+
+      // If this is the first stdin read and sits inside a loop without an inline prompt, look right before the loop header for a banner prompt (e.g. `cout << "Enter 6 prices: ";`)
+      if (readCount === 1 && !inlinePrompt && (loopStack.length > 0 || isLoopHeader)) {
+        for (let k = i - 1; k >= Math.max(0, i - 4); k--) {
+          const prevTrim = lines[k].trim();
+          if (!prevTrim || prevTrim === "{" || /^(?:for|while|do|loop|until|repeat)\b/.test(prevTrim)) {
+            continue;
+          }
+          const preBanner = extractPromptFromLine(prevTrim);
+          if (preBanner) headerPrompt = preBanner;
+          break;
+        }
+      }
 
       const inputVar = extractSingleInputVar(trimmed);
       if (inputVar) {
@@ -496,6 +522,8 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
     insideLoop: insideUnboundedLoop,
     expectedLines,
     prompts: finalPrompts,
+    headerPrompt,
+    tokenReads: hasTokenRead && !hasLineRead,
     loopStopValue,
     dynamicLoop,
   };
