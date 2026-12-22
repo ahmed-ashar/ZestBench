@@ -367,6 +367,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         insideLoop: forceMultiLine ? true : stdinAnalysis.insideLoop,
         prompts: forceMultiLine ? [] : stdinAnalysis.prompts,
         loopStopValue: forceMultiLine ? undefined : stdinAnalysis.loopStopValue,
+        dynamicLoop: forceMultiLine ? undefined : stdinAnalysis.dynamicLoop,
       });
     },
     [spec, running, visualizing, jsRuntime, stdinAnalysis, appendEntries],
@@ -381,26 +382,69 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     await executeRun(presetStdin, { echoStdin: Boolean(presetStdin.trim()) });
   }, [spec, running, visualizing, stdinAnalysis.readsStdin, presetStdin, startInteractiveInput, executeRun]);
 
-  const handleSubmitInputLine = useCallback((line: string) => {
-    setInputSession((prev) => {
-      if (!prev) return null;
-      const idx = prev.collectedLines.length;
+  const handleSubmitInputLine = useCallback(
+    (line: string) => {
+      if (!inputSession) return;
+      const idx = inputSession.collectedLines.length;
       const detected =
-        prev.insideLoop && prev.prompts.length > 0
-          ? prev.prompts[idx % prev.prompts.length]
-          : prev.prompts[idx];
-      const label = detected
-        ? detected.endsWith(":")
-          ? `${detected} `
-          : `${detected}: `
-        : `stdin[${idx + 1}] › `;
+        inputSession.insideLoop && inputSession.prompts.length > 0
+          ? inputSession.prompts[idx % inputSession.prompts.length]
+          : inputSession.prompts[idx];
+      const clean = detected ? detected.replace(/:\s*$/, "") : "";
+      const label = clean
+        ? !inputSession.insideLoop && inputSession.expectedLines > 1
+          ? `${clean} (${idx + 1}/${inputSession.expectedLines}): `
+          : `${clean}: `
+        : !inputSession.insideLoop && inputSession.expectedLines > 1
+          ? `input (${idx + 1}/${inputSession.expectedLines}) › `
+          : `stdin[${idx + 1}] › `;
       appendEntries([{ kind: "stdin", label, text: line }]);
-      return {
-        ...prev,
-        collectedLines: [...prev.collectedLines, line],
-      };
-    });
-  }, [appendEntries]);
+
+      const nextLines = [...inputSession.collectedLines, line];
+
+      // If this line supplies the count variable for a dynamic loop (e.g. `cin >> n; for (i=0; i<n; i++)`), lock in exact expectedLines
+      if (inputSession.dynamicLoop && idx === inputSession.dynamicLoop.countLineIndex) {
+        const parsedCount = Number(line.trim());
+        if (Number.isInteger(parsedCount) && parsedCount >= 0 && parsedCount <= 30) {
+          const totalExpected =
+            inputSession.dynamicLoop.baseLinesBefore +
+            parsedCount * inputSession.dynamicLoop.readsPerIteration +
+            inputSession.dynamicLoop.baseLinesAfter;
+
+          if (totalExpected <= nextLines.length) {
+            setInputSession(null);
+            void executeRun(nextLines.join("\n") + "\n", { skipCommandHeader: true });
+            return;
+          }
+
+          if (totalExpected <= 30) {
+            const expandedPrompts: string[] = inputSession.prompts.slice(
+              0,
+              inputSession.dynamicLoop.baseLinesBefore,
+            );
+            for (let r = 0; r < parsedCount; r++) {
+              expandedPrompts.push(...inputSession.dynamicLoop.loopPrompts);
+            }
+            setInputSession({
+              ...inputSession,
+              collectedLines: nextLines,
+              expectedLines: totalExpected,
+              insideLoop: false,
+              prompts: expandedPrompts,
+              dynamicLoop: undefined,
+            });
+            return;
+          }
+        }
+      }
+
+      setInputSession({
+        ...inputSession,
+        collectedLines: nextLines,
+      });
+    },
+    [inputSession, appendEntries, executeRun],
+  );
 
   const handleFinishInputSession = useCallback(
     (currentDraft: string) => {
@@ -416,11 +460,14 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
           inputSession.insideLoop && inputSession.prompts.length > 0
             ? inputSession.prompts[idx % inputSession.prompts.length]
             : inputSession.prompts[idx];
-        const label = detected
-          ? detected.endsWith(":")
-            ? `${detected} `
-            : `${detected}: `
-          : "stdin › ";
+        const clean = detected ? detected.replace(/:\s*$/, "") : "";
+        const label = clean
+          ? !inputSession.insideLoop && inputSession.expectedLines > 1
+            ? `${clean} (${idx + 1}/${inputSession.expectedLines}): `
+            : `${clean}: `
+          : !inputSession.insideLoop && inputSession.expectedLines > 1
+            ? `input (${idx + 1}/${inputSession.expectedLines}) › `
+            : "stdin › ";
         appendEntries([{ kind: "stdin", label, text: currentDraft || "(empty)" }]);
       }
 

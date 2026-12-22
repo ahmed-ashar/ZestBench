@@ -1,12 +1,23 @@
 import type { CompilerSpec } from "@/lib/compilers";
 
+export type DynamicLoopSpec = {
+  countLineIndex: number;
+  readsPerIteration: number;
+  loopPrompts: string[];
+  baseLinesBefore: number;
+  baseLinesAfter: number;
+};
+
 export type StdinAnalysis = {
   readsStdin: boolean;
   insideLoop: boolean;
   expectedLines: number;
   prompts: string[];
   loopStopValue?: string;
+  dynamicLoop?: DynamicLoopSpec;
 };
+
+const MAX_FIXED_INTERACTIVE_LINES = 30;
 
 const STDIN_LINE_RE =
   /\bcin\s*>>|\b(scanf|scanf_s|getline|getchar|fgets|gets|readLine|ReadLine|readln|readlnOrNull|read_line|Scan|Scanln|Scanf)\b|\bScanner\s*\(\s*System\.in\s*\)|\.\s*next(?:Line|Int|Double|Float|Long|Boolean)?\s*\(|(?:^|[^A-Za-z0-9_.])(?:input|prompt)\s*\(/;
@@ -98,6 +109,147 @@ function detectLoopStopValue(cleanedSource: string, inputVar: string | null): st
   return undefined;
 }
 
+type LoopBoundInfo = {
+  fixedCount: number | null;
+  dynamicVar?: string;
+};
+
+function resolveNumericToken(token: string, constInts: Map<string, number>): number | null {
+  const t = token.trim();
+  if (/^-?\d+$/.test(t)) return Number(t);
+  if (constInts.has(t)) return constInts.get(t)!;
+  return null;
+}
+
+function parseLoopIterations(
+  trimmed: string,
+  constInts: Map<string, number>,
+  stdinVars: Map<string, number>,
+): LoopBoundInfo {
+  // 1. C-style for loop: for (int i = 0; i < 5; i++) / Go: for i := 0; i < 5; i++
+  const cFor = trimmed.match(
+    /^for\s*\(?\s*(?:(?:const|let|var|auto|int|long|short|unsigned|signed|size_t|int32_t|int64_t)\s+)*\$?([A-Za-z_]\w*)\s*:?=\s*(-?\d+|[A-Za-z_]\w*)\s*;\s*\$?([A-Za-z_]\w*)\s*(<=|<|>=|>|!=)\s*(-?\d+|[A-Za-z_]\w*)\s*;\s*([^)]+?)\s*\)?\s*\{?$/,
+  );
+  if (cFor) {
+    const [, initVar, startTok, condVar, op, endTok, stepExpr] = cFor;
+    if (initVar === condVar) {
+      const startVal = resolveNumericToken(startTok, constInts);
+      const endVal = resolveNumericToken(endTok, constInts);
+
+      // Parse step magnitude
+      let step = 1;
+      const stepTrim = stepExpr.trim();
+      const plusEq = stepTrim.match(/\+=\s*(\d+)/);
+      const minusEq = stepTrim.match(/-=\s*(\d+)/);
+      const assignPlus = stepTrim.match(/=\s*\$?[A-Za-z_]\w*\s*\+\s*(\d+)/);
+      const assignMinus = stepTrim.match(/=\s*\$?[A-Za-z_]\w*\s*-\s*(\d+)/);
+      const isDec = /--/.test(stepTrim) || Boolean(minusEq) || Boolean(assignMinus);
+      const isInc = /\+\+/.test(stepTrim) || Boolean(plusEq) || Boolean(assignPlus);
+
+      if (plusEq) step = Number(plusEq[1]);
+      else if (minusEq) step = Number(minusEq[1]);
+      else if (assignPlus) step = Number(assignPlus[1]);
+      else if (assignMinus) step = Number(assignMinus[1]);
+
+      if (step > 0 && startVal !== null) {
+        if (endVal !== null) {
+          let count = 0;
+          if ((op === "<" || op === "!=") && isInc && endVal > startVal) {
+            count = Math.ceil((endVal - startVal) / step);
+          } else if (op === "<=" && isInc && endVal >= startVal) {
+            count = Math.floor((endVal - startVal) / step) + 1;
+          } else if ((op === ">" || op === "!=") && isDec && startVal > endVal) {
+            count = Math.ceil((startVal - endVal) / step);
+          } else if (op === ">=" && isDec && startVal >= endVal) {
+            count = Math.floor((startVal - endVal) / step) + 1;
+          }
+          if (count > 0 && count <= MAX_FIXED_INTERACTIVE_LINES) {
+            return { fixedCount: count };
+          }
+          return { fixedCount: null };
+        }
+        // Dynamic bound from a previously-read stdin variable: e.g. for (int i = 0; i < n; i++)
+        const endIdent = endTok.trim();
+        if (
+          stdinVars.has(endIdent) &&
+          isInc &&
+          step === 1 &&
+          ((startVal === 0 && op === "<") || (startVal === 1 && op === "<="))
+        ) {
+          return { fixedCount: null, dynamicVar: endIdent };
+        }
+      }
+    }
+  }
+
+  // 2. Python: for i in range(5): / range(1, 6): / range(0, 10, 2): / range(n):
+  const pyRange = trimmed.match(
+    /^for\s+[A-Za-z_]\w*\s+in\s+range\s*\(\s*([^)]+)\s*\)\s*:$/,
+  );
+  if (pyRange) {
+    const args = pyRange[1].split(",").map((s) => s.trim());
+    if (args.length === 1) {
+      const n = resolveNumericToken(args[0], constInts);
+      if (n !== null && n > 0 && n <= MAX_FIXED_INTERACTIVE_LINES) return { fixedCount: n };
+      if (stdinVars.has(args[0])) return { fixedCount: null, dynamicVar: args[0] };
+    } else if (args.length === 2 || args.length === 3) {
+      const start = resolveNumericToken(args[0], constInts);
+      const stop = resolveNumericToken(args[1], constInts);
+      const step = args.length === 3 ? resolveNumericToken(args[2], constInts) : 1;
+      if (start !== null && stop !== null && step !== null && step !== 0) {
+        const count =
+          step > 0
+            ? stop > start
+              ? Math.ceil((stop - start) / step)
+              : 0
+            : start > stop
+              ? Math.ceil((start - stop) / Math.abs(step))
+              : 0;
+        if (count > 0 && count <= MAX_FIXED_INTERACTIVE_LINES) return { fixedCount: count };
+      }
+    }
+  }
+
+  // 3. Rust / Swift / Kotlin ranges: `for i in 0..5 {`, `for i in 1..=5 {`, `for i in 1...5 {`, `for (i in 0 until 5)`
+  const rangeLoop = trimmed.match(
+    /^for\s*\(?\s*[A-Za-z_]\w*\s+in\s+(-?\d+|[A-Za-z_]\w*)\s*(\.\.=|\.\.\.|\.\.<|\.\.|\buntil\b)\s*(-?\d+|[A-Za-z_]\w*)\s*\)?\s*\{?$/,
+  );
+  if (rangeLoop) {
+    const [, startTok, rangeOp, endTok] = rangeLoop;
+    const start = resolveNumericToken(startTok, constInts);
+    const end = resolveNumericToken(endTok, constInts);
+    const inclusive = rangeOp === "..=" || rangeOp === "..." || (rangeOp === ".." && trimmed.startsWith("for ("));
+    if (start !== null && end !== null) {
+      const count = inclusive ? end - start + 1 : end - start;
+      if (count > 0 && count <= MAX_FIXED_INTERACTIVE_LINES) return { fixedCount: count };
+    } else if (
+      start === 0 &&
+      !inclusive &&
+      stdinVars.has(endTok.trim())
+    ) {
+      return { fixedCount: null, dynamicVar: endTok.trim() };
+    }
+  }
+
+  // 4. Ruby: `5.times do`
+  const rubyTimes = trimmed.match(/^(\d+|[A-Za-z_]\w*)\.times\b/);
+  if (rubyTimes) {
+    const n = resolveNumericToken(rubyTimes[1], constInts);
+    if (n !== null && n > 0 && n <= MAX_FIXED_INTERACTIVE_LINES) return { fixedCount: n };
+    if (stdinVars.has(rubyTimes[1])) return { fixedCount: null, dynamicVar: rubyTimes[1] };
+  }
+
+  return { fixedCount: null };
+}
+
+type ActiveLoopFrame = {
+  kind: "brace" | "indent" | "single";
+  threshold: number;
+  fixedCount: number | null;
+  dynamicVar?: string;
+  bodyPrompts: string[];
+};
+
 /**
  * Inspect source code to see whether it reads from stdin, estimate how many
  * interactive input lines it expects, and extract nearby prompt strings.
@@ -107,15 +259,45 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
   const lines = cleaned.split("\n");
 
   let readCount = 0;
-  let insideLoop = false;
-  let loopDepth = 0;
+  let insideUnboundedLoop = false;
   let braceDepth = 0;
-  const loopBraceThresholds: number[] = [];
-  let pendingIndentLoop: number | null = null;
-  let pendingBraceLoop = false;
-  let singleLineLoopNext = false;
-  const prompts: string[] = [];
+  const loopStack: ActiveLoopFrame[] = [];
+  let pendingBraceLoop: LoopBoundInfo | null = null;
+
+  // Track simple constant integer declarations (e.g. `const int N = 5;`, `#define N 5`, `int n = 5;`)
+  const constInts = new Map<string, number>();
+  // Track variables populated via stdin outside loops (e.g. `cin >> n;`) -> line index
+  const stdinVars = new Map<string, number>();
+
+  const expandedPrompts: string[] = [];
+  const rawPrompts: string[] = [];
   const loopInputVars: string[] = [];
+
+  // Track single dynamic loop (e.g., `cin >> n;` followed by `for (int i = 0; i < n; i++) { cin >> x; }`)
+  let dynamicLoopVar: string | null = null;
+  let dynamicLoopReads = 0;
+  const dynamicLoopPrompts: string[] = [];
+  let dynamicLoopBaseBefore = 0;
+  let dynamicLoopBaseAfter = 0;
+  let dynamicLoopDisqualified = false;
+
+  const popLoopFrame = () => {
+    const frame = loopStack.pop();
+    if (!frame || frame.bodyPrompts.length === 0) return;
+    if (frame.fixedCount !== null) {
+      const total = frame.bodyPrompts.length * frame.fixedCount;
+      const target =
+        loopStack.length > 0 ? loopStack[loopStack.length - 1].bodyPrompts : expandedPrompts;
+      if (target.length + total <= MAX_FIXED_INTERACTIVE_LINES) {
+        for (let r = 0; r < frame.fixedCount; r++) {
+          target.push(...frame.bodyPrompts);
+        }
+      } else {
+        insideUnboundedLoop = true;
+        dynamicLoopDisqualified = true;
+      }
+    }
+  };
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
@@ -123,56 +305,95 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
     if (!trimmed) continue;
 
     const indent = raw.length - raw.trimStart().length;
-    if (pendingIndentLoop !== null && indent <= pendingIndentLoop) {
-      pendingIndentLoop = null;
+
+    // Pop indent-based loops when indentation returns to or below loop header
+    while (
+      loopStack.length > 0 &&
+      loopStack[loopStack.length - 1].kind === "indent" &&
+      indent <= loopStack[loopStack.length - 1].threshold
+    ) {
+      popLoopFrame();
     }
 
     // Handle Allman-style `{` on the line after `do`, `while (...)`, or `for (...)`
     if (pendingBraceLoop) {
+      const info = pendingBraceLoop;
+      pendingBraceLoop = null;
       if (trimmed.startsWith("{")) {
-        loopBraceThresholds.push(braceDepth);
-        pendingBraceLoop = false;
+        loopStack.push({
+          kind: "brace",
+          threshold: braceDepth,
+          fixedCount: info.fixedCount,
+          dynamicVar: info.dynamicVar,
+          bodyPrompts: [],
+        });
       } else {
-        // Single-statement loop body without braces
-        singleLineLoopNext = true;
-        pendingBraceLoop = false;
+        loopStack.push({
+          kind: "single",
+          threshold: 0,
+          fixedCount: info.fixedCount,
+          dynamicVar: info.dynamicVar,
+          bodyPrompts: [],
+        });
+      }
+    }
+
+    // Record simple integer constant definitions before loop headers
+    const defineMatch = trimmed.match(/^#define\s+([A-Za-z_]\w*)\s+(-?\d+)\b/);
+    if (defineMatch) {
+      constInts.set(defineMatch[1], Number(defineMatch[2]));
+    } else if (!STDIN_LINE_RE.test(trimmed)) {
+      const intDecl = trimmed.match(
+        /^(?:(?:static|final|constexpr|const|let|var|auto|int|long|short|size_t)\s+)*([A-Za-z_]\w*)\s*=\s*(-?\d+)\s*;?$/,
+      );
+      if (intDecl) {
+        constInts.set(intDecl[1], Number(intDecl[2]));
       }
     }
 
     // Match for/while/do/loop/until/repeat headers (but NOT `} while (...);` closing a do-while)
     const isDoWhileCloser = /^\}\s*while\b/.test(trimmed);
+    const isRubyTimes = /^(?:\d+|[A-Za-z_]\w*)\.times\b/.test(trimmed);
     const isLoopHeader =
-      !isDoWhileCloser && /^(?:for|while|do|loop|until|repeat)\b/.test(trimmed);
+      !isDoWhileCloser && (/^(?:for|while|do|loop|until|repeat)\b/.test(trimmed) || isRubyTimes);
     const opens = (trimmed.match(/\{/g) ?? []).length;
     const closes = (trimmed.match(/\}/g) ?? []).length;
 
     if (isLoopHeader) {
+      const bound = parseLoopIterations(trimmed, constInts, stdinVars);
       if (opens > 0) {
-        loopBraceThresholds.push(braceDepth);
+        loopStack.push({
+          kind: "brace",
+          threshold: braceDepth,
+          fixedCount: bound.fixedCount,
+          dynamicVar: bound.dynamicVar,
+          bodyPrompts: [],
+        });
       } else if (trimmed.endsWith(":") || /\bdo\s*$/.test(trimmed)) {
-        // `do` alone on a line in C/C++/Java vs Ruby/Bash `... do`
         if (/^do\s*$/.test(trimmed)) {
-          pendingBraceLoop = true;
+          pendingBraceLoop = bound;
         } else {
-          pendingIndentLoop = indent;
+          loopStack.push({
+            kind: "indent",
+            threshold: indent,
+            fixedCount: bound.fixedCount,
+            dynamicVar: bound.dynamicVar,
+            bodyPrompts: [],
+          });
         }
       } else if (!trimmed.endsWith(";")) {
-        // Brace on next line (Allman style) or single-statement loop body
-        pendingBraceLoop = true;
+        pendingBraceLoop = bound;
       }
     }
 
     braceDepth += opens - closes;
     while (
-      loopBraceThresholds.length > 0 &&
-      braceDepth <= loopBraceThresholds[loopBraceThresholds.length - 1]
+      loopStack.length > 0 &&
+      loopStack[loopStack.length - 1].kind === "brace" &&
+      braceDepth <= loopStack[loopStack.length - 1].threshold
     ) {
-      loopBraceThresholds.pop();
+      popLoopFrame();
     }
-    loopDepth =
-      loopBraceThresholds.length +
-      (pendingIndentLoop !== null ? 1 : 0) +
-      (singleLineLoopNext ? 1 : 0);
 
     // Avoid false positive on Scanner declaration itself if `.next*()` also exists later
     const isScannerInitOnly =
@@ -181,23 +402,63 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
 
     if (STDIN_LINE_RE.test(trimmed) && !isScannerInitOnly) {
       readCount++;
-      if (loopDepth > 0 || isLoopHeader) {
-        insideLoop = true;
-        const v = extractSingleInputVar(trimmed);
-        if (v) loopInputVars.push(v);
-      }
-
       const inlinePrompt =
         extractPromptFromLine(trimmed) ||
         (i > 0 ? extractPromptFromLine(lines[i - 1].trim()) : null) ||
-        (i > 1 && !lines[i - 1].trim() ? extractPromptFromLine(lines[i - 2].trim()) : null);
+        (i > 1 && !lines[i - 1].trim() ? extractPromptFromLine(lines[i - 2].trim()) : null) ||
+        "";
+      rawPrompts.push(inlinePrompt);
 
-      prompts.push(inlinePrompt || "");
+      const inputVar = extractSingleInputVar(trimmed);
+      if (inputVar) {
+        constInts.delete(inputVar);
+      }
+
+      const inAnyLoop = loopStack.length > 0 || isLoopHeader;
+      if (!inAnyLoop) {
+        if (inputVar && !stdinVars.has(inputVar)) {
+          stdinVars.set(inputVar, expandedPrompts.length);
+        }
+        expandedPrompts.push(inlinePrompt);
+        if (dynamicLoopVar !== null) {
+          dynamicLoopBaseAfter++;
+        }
+      } else {
+        if (inputVar) loopInputVars.push(inputVar);
+
+        const allFixed =
+          loopStack.length > 0 && loopStack.every((frame) => frame.fixedCount !== null);
+        if (allFixed) {
+          loopStack[loopStack.length - 1].bodyPrompts.push(inlinePrompt);
+        } else if (
+          loopStack.length === 1 &&
+          loopStack[0].dynamicVar &&
+          !dynamicLoopDisqualified &&
+          (dynamicLoopVar === null || dynamicLoopVar === loopStack[0].dynamicVar)
+        ) {
+          if (dynamicLoopVar === null) {
+            dynamicLoopVar = loopStack[0].dynamicVar;
+            dynamicLoopBaseBefore = expandedPrompts.length;
+          }
+          dynamicLoopReads++;
+          dynamicLoopPrompts.push(inlinePrompt);
+          insideUnboundedLoop = true;
+        } else {
+          insideUnboundedLoop = true;
+          dynamicLoopDisqualified = true;
+        }
+      }
     }
 
-    if (singleLineLoopNext) {
-      singleLineLoopNext = false;
+    // Pop single-statement loop body after processing its single statement line
+    while (loopStack.length > 0 && loopStack[loopStack.length - 1].kind === "single") {
+      popLoopFrame();
     }
+  }
+
+  // Flush any unclosed indent loops at EOF (e.g. Python `for i in range(5):` at end of file)
+  while (loopStack.length > 0) {
+    popLoopFrame();
   }
 
   // Fallback if Java uses Scanner(System.in) without matched `.next` call
@@ -205,16 +466,38 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
   const readsStdin = readCount > 0 || hasScannerOnly;
 
   const loopStopValue =
-    insideLoop && readCount === 1 && loopInputVars.length === 1
+    insideUnboundedLoop && readCount === 1 && loopInputVars.length === 1
       ? detectLoopStopValue(cleaned, loopInputVars[0])
       : undefined;
 
+  const dynamicLoop: DynamicLoopSpec | undefined =
+    !dynamicLoopDisqualified &&
+    dynamicLoopVar !== null &&
+    stdinVars.has(dynamicLoopVar) &&
+    dynamicLoopReads > 0
+      ? {
+          countLineIndex: stdinVars.get(dynamicLoopVar)!,
+          readsPerIteration: dynamicLoopReads,
+          loopPrompts: dynamicLoopPrompts,
+          baseLinesBefore: dynamicLoopBaseBefore,
+          baseLinesAfter: dynamicLoopBaseAfter,
+        }
+      : undefined;
+
+  const finalPrompts = insideUnboundedLoop ? rawPrompts : expandedPrompts;
+  const expectedLines = readsStdin
+    ? insideUnboundedLoop
+      ? Math.max(1, Math.min(readCount || 1, 8))
+      : Math.max(1, Math.min(expandedPrompts.length || readCount || 1, MAX_FIXED_INTERACTIVE_LINES))
+    : 0;
+
   return {
     readsStdin,
-    insideLoop,
-    expectedLines: readsStdin ? Math.max(1, Math.min(readCount || 1, 8)) : 0,
-    prompts,
+    insideLoop: insideUnboundedLoop,
+    expectedLines,
+    prompts: finalPrompts,
     loopStopValue,
+    dynamicLoop,
   };
 }
 

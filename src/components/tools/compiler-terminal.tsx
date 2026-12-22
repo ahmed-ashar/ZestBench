@@ -15,7 +15,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/ui";
 import type { CompilerSpec } from "@/lib/compilers";
-import type { StdinAnalysis } from "@/lib/terminal-stdin";
+import type { DynamicLoopSpec, StdinAnalysis } from "@/lib/terminal-stdin";
 import { cn } from "@/lib/utils";
 
 export type TerminalRunMetrics = {
@@ -46,6 +46,7 @@ export type TerminalInputSession = {
   insideLoop: boolean;
   prompts: string[];
   loopStopValue?: string;
+  dynamicLoop?: DynamicLoopSpec;
 };
 
 type CompilerTerminalProps = {
@@ -136,7 +137,13 @@ export function CompilerTerminal({
       inputSession.insideLoop && inputSession.prompts.length > 0
         ? inputSession.prompts[idx % inputSession.prompts.length]
         : inputSession.prompts[idx];
-    if (detected) return detected.endsWith(":") ? `${detected} ` : `${detected}: `;
+    if (detected) {
+      const clean = detected.replace(/:\s*$/, "");
+      if (!inputSession.insideLoop && inputSession.expectedLines > 1) {
+        return `${clean} (${idx + 1}/${inputSession.expectedLines}): `;
+      }
+      return `${clean}: `;
+    }
     if (inputSession.insideLoop) return `stdin[${idx + 1}] › `;
     if (inputSession.expectedLines > 1) {
       return `input (${idx + 1}/${inputSession.expectedLines}) › `;
