@@ -1,15 +1,24 @@
 "use client";
 
 import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Cpu,
+  Download,
+  Eraser,
   Eye,
   History,
   Maximize2,
   Minimize2,
+  PanelBottom,
   Play,
   RotateCcw,
   Share2,
+  Terminal,
   Upload,
-  Download,
+  XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CodeVisualizerPanel } from "@/components/tools/code-visualizer-panel";
@@ -122,14 +131,16 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const spec = getCompilerBySlug(slug);
   const toast = useToast();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const stdinRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nextEntryIdRef = useRef(1);
 
   const [code, setCode] = useState(spec?.examples[0]?.code ?? "");
-  // presetStdin is populated from examples / shared links; cleared when user chooses interactive prompting
+  // presetStdin is populated from examples / shared links / classic stdin box; cleared when user chooses interactive prompting
   const [presetStdin, setPresetStdin] = useState(spec?.examples[0]?.stdin ?? "");
   // lastStdin remembers the most recent stdin used (for Share links and Visualize)
   const [lastStdin, setLastStdin] = useState(spec?.examples[0]?.stdin ?? "");
+  const [consoleMode, setConsoleMode] = useState<"terminal" | "classic">("terminal");
   const [activeExample, setActiveExample] = useState(0);
   const [fontSize, setFontSize] = useState<number>(13);
   const [editorDark, setEditorDark] = useState(true);
@@ -137,6 +148,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const [running, setRunning] = useState(false);
   const [visualizing, setVisualizing] = useState(false);
   const [output, setOutput] = useState<RunOutput | null>(null);
+  const [networkError, setNetworkError] = useState<string | null>(null);
   const [trace, setTrace] = useState<VisualizeResponse | null>(null);
   const [entries, setEntries] = useState<TerminalEntry[]>([]);
   const [inputSession, setInputSession] = useState<TerminalInputSession | null>(null);
@@ -147,6 +159,28 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
 
   const canVisualize = spec ? VISUALIZABLE_SLUGS.has(spec.slug) : false;
   const stdinAnalysis = useMemo(() => analyzeStdinNeeds(code), [code]);
+
+  // Restore saved panel preference (Terminal vs Classic Output + Stdin) after mount
+  useEffect(() => {
+    try {
+      const savedMode = window.localStorage.getItem("zb:compiler:consoleMode");
+      if (savedMode === "classic" || savedMode === "terminal") {
+        setConsoleMode(savedMode);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleChangeConsoleMode = useCallback((mode: "terminal" | "classic") => {
+    setConsoleMode(mode);
+    setInputSession(null);
+    try {
+      window.localStorage.setItem("zb:compiler:consoleMode", mode);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const appendEntries = useCallback((items: TerminalEntryInput[]) => {
     setEntries((prev) => {
@@ -254,6 +288,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     ) => {
       if (!spec || running || visualizing) return;
       setRunning(true);
+      setNetworkError(null);
       setTrace(null);
       setInputSession(null);
       setLastStdin(effectiveStdin);
@@ -284,11 +319,13 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
           });
           const data = (await res.json()) as RunOutput & { error?: string };
           if (!res.ok) {
+            const errMsg = data.error || `Execution error (HTTP ${res.status})`;
+            setNetworkError(errMsg);
             appendEntries([
               {
                 kind: "error",
                 title: "Execution Error",
-                text: data.error || `Execution error (HTTP ${res.status})`,
+                text: errMsg,
               },
             ]);
             return;
@@ -340,11 +377,13 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         });
         appendEntries(postItems);
       } catch (err) {
+        const errMsg = err instanceof Error ? err.message : "Network error while executing code.";
+        setNetworkError(errMsg);
         appendEntries([
           {
             kind: "error",
             title: "Execution Error",
-            text: err instanceof Error ? err.message : "Network error while executing code.",
+            text: errMsg,
           },
         ]);
       } finally {
@@ -375,12 +414,21 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
 
   const handleRun = useCallback(async () => {
     if (!spec || running || visualizing) return;
-    if (stdinAnalysis.readsStdin && !presetStdin.trim()) {
+    if (consoleMode === "terminal" && stdinAnalysis.readsStdin && !presetStdin.trim()) {
       startInteractiveInput(false);
       return;
     }
     await executeRun(presetStdin, { echoStdin: Boolean(presetStdin.trim()) });
-  }, [spec, running, visualizing, stdinAnalysis.readsStdin, presetStdin, startInteractiveInput, executeRun]);
+  }, [
+    spec,
+    running,
+    visualizing,
+    consoleMode,
+    stdinAnalysis.readsStdin,
+    presetStdin,
+    startInteractiveInput,
+    executeRun,
+  ]);
 
   const handleSubmitInputLine = useCallback(
     (line: string) => {
@@ -788,6 +836,47 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     ? [output.compileOutput, output.stdout, output.stderr].filter(Boolean).join("\n")
     : "";
 
+  const consoleModeSwitch = (
+    <div
+      role="tablist"
+      aria-label="Output panel mode"
+      className="inline-flex items-center rounded-lg border border-line bg-panel p-0.5"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={consoleMode === "terminal"}
+        onClick={() => handleChangeConsoleMode("terminal")}
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-bold transition",
+          consoleMode === "terminal"
+            ? "bg-brand-500/15 text-brand-700 dark:text-brand-300"
+            : "text-muted hover:text-ink",
+        )}
+        title="Interactive Terminal with inline input prompts & shell commands"
+      >
+        <Terminal className="h-3.5 w-3.5" />
+        Terminal
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={consoleMode === "classic"}
+        onClick={() => handleChangeConsoleMode("classic")}
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-bold transition",
+          consoleMode === "classic"
+            ? "bg-brand-500/15 text-brand-700 dark:text-brand-300"
+            : "text-muted hover:text-ink",
+        )}
+        title="Classic Output Console with Standard Input (stdin) box"
+      >
+        <PanelBottom className="h-3.5 w-3.5" />
+        Output + Stdin
+      </button>
+    </div>
+  );
+
   return (
     <div className={cn("space-y-4", fullscreen && "fixed inset-0 z-50 flex flex-col bg-bg p-3 sm:p-4")}>
       {!fullscreen ? <CompilerSwitcherBar activeSlug={spec.slug} /> : null}
@@ -1141,59 +1230,268 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               />
             </div>
 
-            {/* Right Panel: Interactive Terminal */}
-            <CompilerTerminal
-              spec={spec}
-              entries={entries}
-              running={running}
-              visualizing={visualizing}
-              canVisualize={canVisualize}
-              lastMetrics={
-                output
-                  ? {
-                      status: output.status,
-                      exitCode: output.exitCode,
-                      timeMs: output.timeMs,
-                      memoryKb: output.memoryKb,
-                      engine: output.engine,
-                    }
-                  : null
-              }
-              queuedStdin={presetStdin}
-              stdinAnalysis={stdinAnalysis}
-              inputSession={inputSession}
-              onClearQueuedStdin={() => {
-                setPresetStdin("");
-                toast("Cleared preset input — Run will prompt you interactively");
-              }}
-              onRetryInteractiveInput={() => {
-                setPresetStdin("");
-                startInteractiveInput(false);
-              }}
-              onSubmitInputLine={handleSubmitInputLine}
-              onFinishInputSession={handleFinishInputSession}
-              onCancelInputSession={handleCancelInputSession}
-              onShellCommand={handleShellCommand}
-              onClearTerminal={() => {
-                setEntries([]);
-                setOutput(null);
-                setInputSession(null);
-              }}
-              onCopyOutput={async () => {
-                if (!combinedOutputText) return;
-                await copyText(combinedOutputText);
-                toast("Copied output");
-              }}
-              hasCopyableOutput={Boolean(combinedOutputText)}
-              fullscreen={fullscreen}
-            />
+            {/* Right Panel: Interactive Terminal OR Classic Output + Stdin */}
+            {consoleMode === "terminal" ? (
+              <CompilerTerminal
+                spec={spec}
+                entries={entries}
+                running={running}
+                visualizing={visualizing}
+                canVisualize={canVisualize}
+                lastMetrics={
+                  output
+                    ? {
+                        status: output.status,
+                        exitCode: output.exitCode,
+                        timeMs: output.timeMs,
+                        memoryKb: output.memoryKb,
+                        engine: output.engine,
+                      }
+                    : null
+                }
+                queuedStdin={presetStdin}
+                stdinAnalysis={stdinAnalysis}
+                inputSession={inputSession}
+                onClearQueuedStdin={() => {
+                  setPresetStdin("");
+                  toast("Cleared preset input — Run will prompt you interactively");
+                }}
+                onRetryInteractiveInput={() => {
+                  setPresetStdin("");
+                  startInteractiveInput(false);
+                }}
+                onSubmitInputLine={handleSubmitInputLine}
+                onFinishInputSession={handleFinishInputSession}
+                onCancelInputSession={handleCancelInputSession}
+                onShellCommand={handleShellCommand}
+                onClearTerminal={() => {
+                  setEntries([]);
+                  setOutput(null);
+                  setNetworkError(null);
+                  setInputSession(null);
+                }}
+                onCopyOutput={async () => {
+                  if (!combinedOutputText) return;
+                  await copyText(combinedOutputText);
+                  toast("Copied output");
+                }}
+                hasCopyableOutput={Boolean(combinedOutputText)}
+                fullscreen={fullscreen}
+                modeSwitch={consoleModeSwitch}
+              />
+            ) : (
+              <div className={cn("flex min-w-0 flex-col bg-panel", fullscreen && "min-h-0")}>
+                {/* Classic Console Header */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel-2/60 px-4 py-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {consoleModeSwitch}
+                    {running || visualizing ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-brand-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-brand-700 dark:text-brand-300">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-500" />
+                        {visualizing ? "Tracing" : "Running"}
+                      </span>
+                    ) : output ? (
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold",
+                          output.exitCode === 0
+                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            : "bg-red-500/15 text-red-600 dark:text-red-300",
+                        )}
+                      >
+                        {output.exitCode === 0 ? (
+                          <CheckCircle2 className="h-3 w-3" />
+                        ) : (
+                          <XCircle className="h-3 w-3" />
+                        )}
+                        {output.status}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {combinedOutputText ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          await copyText(combinedOutputText);
+                          toast("Copied output");
+                        }}
+                      >
+                        <Copy className="h-3 w-3" /> Copy
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setOutput(null);
+                        setNetworkError(null);
+                      }}
+                    >
+                      <Eraser className="h-3 w-3" /> Clear
+                    </button>
+                  </div>
+                </div>
+
+                {/* Classic Output Body */}
+                <div
+                  className={cn(
+                    "min-h-[260px] flex-1 overflow-auto bg-[#111215] p-4 font-mono text-[13px] leading-relaxed text-zinc-100",
+                    !fullscreen && "max-h-[360px] lg:max-h-[420px]",
+                  )}
+                >
+                  {running || visualizing ? (
+                    <div className="flex items-center gap-2.5 text-zinc-400">
+                      <Spinner className="h-4 w-4 text-brand-400" />
+                      <span>
+                        {visualizing
+                          ? `Building step-by-step trace for ${spec.filename}…`
+                          : `Compiling and executing ${spec.filename}…`}
+                      </span>
+                    </div>
+                  ) : networkError ? (
+                    <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
+                      <p className="font-bold">Execution Error</p>
+                      <p className="mt-1 whitespace-pre-wrap">{networkError}</p>
+                    </div>
+                  ) : output ? (
+                    <div className="space-y-3">
+                      {output.compileOutput ? (
+                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                          <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                            Compiler Output
+                          </p>
+                          <pre className="whitespace-pre-wrap break-words">
+                            {output.compileOutput}
+                          </pre>
+                        </div>
+                      ) : null}
+
+                      {output.stdout ? (
+                        <pre className="whitespace-pre-wrap break-words text-emerald-300">
+                          {output.stdout}
+                        </pre>
+                      ) : null}
+
+                      {output.stderr ? (
+                        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
+                          <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
+                            Standard Error
+                          </p>
+                          <pre className="whitespace-pre-wrap break-words">{output.stderr}</pre>
+                        </div>
+                      ) : null}
+
+                      {!output.stdout && !output.stderr && !output.compileOutput ? (
+                        <p className="text-xs italic text-zinc-400">
+                          Program exited cleanly with no stdout output.
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center py-10 text-center text-zinc-400">
+                      <Play className="h-6 w-6 text-brand-400 opacity-80" />
+                      <p className="mt-2 text-xs font-semibold text-zinc-200">
+                        Click “Run Code”{canVisualize ? " or “Visualize”" : ""} (Ctrl + Enter)
+                      </p>
+                      <p className="mt-1 max-w-[36ch] text-[11px] text-zinc-400">
+                        {canVisualize
+                          ? "Enter any program inputs in the Standard Input box below, then click Run Code or Visualize."
+                          : "Output, diagnostics, and runtime metrics will appear here."}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Classic Metrics Bar */}
+                {output ? (
+                  <div className="flex flex-wrap items-center gap-4 border-t border-zinc-800 bg-[#0c0d10] px-4 py-2 font-mono text-[10.5px] text-zinc-400">
+                    {typeof output.timeMs === "number" ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3 text-brand-400" /> {output.timeMs} ms
+                      </span>
+                    ) : null}
+                    {typeof output.memoryKb === "number" ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Cpu className="h-3 w-3 text-brand-400" />{" "}
+                        {(output.memoryKb / 1024).toFixed(1)} MB
+                      </span>
+                    ) : null}
+                    <span className="ml-auto text-zinc-500">Engine: {output.engine}</span>
+                  </div>
+                ) : null}
+
+                {/* Classic Standard Input (stdin) Box */}
+                <div
+                  className={cn(
+                    "border-t border-line bg-panel-2/60 p-3.5 transition-colors",
+                    stdinAnalysis.readsStdin &&
+                      !presetStdin.trim() &&
+                      "bg-amber-500/[0.06] dark:bg-amber-500/[0.08]",
+                  )}
+                >
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor={`stdin-${spec.slug}`}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted"
+                    >
+                      Standard Input (stdin)
+                      <span className="rounded-full bg-panel px-1.5 py-0.5 font-mono text-[9.5px] font-semibold normal-case tracking-normal text-muted">
+                        type then run
+                      </span>
+                    </label>
+                    <span className="font-mono text-[10px] text-muted">
+                      Passed to cin / scanf / input() / Scanner
+                    </span>
+                  </div>
+                  {stdinAnalysis.readsStdin && !presetStdin.trim() ? (
+                    <p className="mb-2 flex items-start gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium leading-relaxed text-amber-700 dark:text-amber-300">
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      This code reads standard input. Type your values here (one per line), then
+                      press Run Code or Ctrl+Enter.
+                    </p>
+                  ) : null}
+                  <textarea
+                    ref={stdinRef}
+                    id={`stdin-${spec.slug}`}
+                    rows={3}
+                    value={presetStdin}
+                    onChange={(e) => {
+                      setPresetStdin(e.target.value);
+                      setLastStdin(e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                        e.preventDefault();
+                        void handleRun();
+                      }
+                    }}
+                    aria-label={`${spec.name} standard input`}
+                    placeholder="Optional input values (one per line)..."
+                    className={cn(
+                      "input min-h-[68px] resize-y py-2 font-mono text-[12px]",
+                      stdinAnalysis.readsStdin && !presetStdin.trim() && "!border-amber-500/60",
+                    )}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         )}
 
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-panel-2 px-4 py-2.5 text-[11px] text-muted">
           <span>
-            Shortcut: Ctrl+Enter to Run · Interactive Terminal (type <code className="font-mono">help</code>)
+            Shortcut: Ctrl+Enter to Run ·{" "}
+            {consoleMode === "terminal" ? (
+              <>
+                Interactive Terminal (type <code className="font-mono">help</code>)
+              </>
+            ) : (
+              "Classic Output + Stdin mode"
+            )}
             {canVisualize ? " · Step-by-step Visualizer ready" : ""}
           </span>
           <span>ZestBench {spec.shortName} Studio</span>

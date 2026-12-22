@@ -204,9 +204,20 @@ template <typename T>
 inline std::string vecstr(const std::vector<T>& v) {
     std::ostringstream o;
     o << "[";
-    for (size_t i = 0; i < v.size(); ++i) {
+    for (size_t i = 0; i < v.size() && i < 20; ++i) {
         if (i) o << ", ";
         o << v[i];
+    }
+    o << "]";
+    return enc(o.str());
+}
+template <typename T, size_t N>
+inline std::string arrstr(const T (&a)[N]) {
+    std::ostringstream o;
+    o << "[";
+    for (size_t i = 0; i < N && i < 20; ++i) {
+        if (i) o << ", ";
+        o << a[i];
     }
     o << "]";
     return enc(o.str());
@@ -288,7 +299,7 @@ function dedupeVars(vars: InstrumentedVar[]): InstrumentedVar[] {
 
 function parseDeclarations(
   stmt: string,
-): Array<{ name: string; type: string; hasInit: boolean }> {
+): Array<{ name: string; type: string; hasInit: boolean; isFixedArray?: boolean }> {
   let s = stmt.trim();
   if (s.endsWith(";")) s = s.slice(0, -1).trim();
   if (!s) return [];
@@ -331,11 +342,21 @@ function parseDeclarations(
   }
   parts.push(cur);
 
-  const vars: Array<{ name: string; type: string; hasInit: boolean }> = [];
+  const vars: Array<{ name: string; type: string; hasInit: boolean; isFixedArray?: boolean }> = [];
   for (const part of parts) {
     const decl = part.trim();
     const eq = decl.indexOf("=");
     const namePart = (eq === -1 ? decl : decl.slice(0, eq)).trim();
+    const arrMatch = namePart.match(/^([A-Za-z_]\w*)\s*\[\s*(\d*)\s*\]$/);
+    if (arrMatch) {
+      vars.push({
+        name: arrMatch[1],
+        type: `${baseType}[${arrMatch[2]}]`,
+        hasInit: eq !== -1,
+        isFixedArray: true,
+      });
+      continue;
+    }
     const m = namePart.match(/^([A-Za-z_]\w*)$/);
     if (!m) continue;
     vars.push({ name: m[1], type: baseType, hasInit: eq !== -1 });
@@ -345,7 +366,7 @@ function parseDeclarations(
 
 function looksAssigned(stmt: string, name: string): boolean {
   const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const r1 = new RegExp(`\\b${esc}\\s*(?:=(?!=)|\\+=|-=|\\*=|/=|%=|\\+\\+|--)`);
+  const r1 = new RegExp(`\\b${esc}\\s*(?:\\[[^\\]]*\\]\\s*)?(?:=(?!=)|\\+=|-=|\\*=|/=|%=|\\+\\+|--)`);
   const r2 = new RegExp(`(?:\\+\\+|--)\\s*${esc}\\b`);
   const r3 = new RegExp(`&\\s*${esc}\\b`);
   const r4 = new RegExp(`(?:>>|getline|gets|fgets|scanf|readLine)[^;]*\\b${esc}\\b`);
@@ -361,6 +382,7 @@ function buildProbe(lineNo: number, funcName: string, vars: InstrumentedVar[], l
     const fmtParts: string[] = [];
     const argParts: string[] = [];
     for (const v of active) {
+      if (v.type.includes("[")) continue;
       if (v.type === "int" || v.type === "short" || v.type === "short int" || v.type === "bool") {
         fmtParts.push(`${v.name}:${v.type}=%d`);
         argParts.push(v.name);
@@ -395,6 +417,9 @@ function buildProbe(lineNo: number, funcName: string, vars: InstrumentedVar[], l
       .map((v) => {
         if (v.type.startsWith("std::vector<")) {
           return `"${v.name}:${v.type}=" << __zb::vecstr(${v.name}) << ";"`;
+        }
+        if (v.type.includes("[")) {
+          return `"${v.name}:${v.type}=" << __zb::arrstr(${v.name}) << ";"`;
         }
         if (v.type === "std::string" || v.type === "string") {
           return `"${v.name}:${v.type}=" << __zb::enc(${v.name}) << ";"`;
@@ -607,9 +632,23 @@ function instrumentCStyle(
       skipNextStatement = true;
     }
 
-    // Track scalar variable declarations so probes can display them
+    // Track scalar & fixed-array variable declarations so probes can display them
     if (endsWithSemicolon && !isControlHeader && !trimmed.startsWith("}") && !SKIP_START_RE.test(trimmed)) {
-      for (const decl of parseDeclarations(trimmed)) {
+      const decls = parseDeclarations(trimmed);
+      let hasUninitCppFixedArray = false;
+      for (const decl of decls) {
+        if (decl.isFixedArray) {
+          const elem = decl.type.slice(0, decl.type.indexOf("["));
+          if (
+            lang !== "cpp" ||
+            !["int", "long", "long int", "long long", "long long int", "short", "short int", "double", "float", "char", "bool", "size_t", "unsigned int", "unsigned long", "string", "std::string"].includes(elem)
+          ) {
+            continue;
+          }
+          if (!decl.hasInit && /\[\s*\d+\s*\]/.test(decl.type)) {
+            hasUninitCppFixedArray = true;
+          }
+        }
         if (decl.type.startsWith("std::vector<")) {
           const elem = decl.type.slice("std::vector<".length, -1);
           if (lang !== "cpp" || !["int", "long", "short", "double", "float", "char", "bool", "size_t"].includes(elem)) continue;
@@ -626,7 +665,8 @@ function instrumentCStyle(
           decl.type === "std::string" ||
           decl.type === "string" ||
           decl.type === "String" ||
-          decl.type.startsWith("std::vector<");
+          decl.type.startsWith("std::vector<") ||
+          Boolean(decl.isFixedArray);
         active.vars.push({
           name: decl.name,
           type: decl.type,
@@ -634,10 +674,32 @@ function instrumentCStyle(
           ready: decl.hasInit || safeByDefault,
         });
       }
+      // Value-initialize uninitialized C++ fixed stack arrays in trace copy so visualizer shows clean 0s instead of stack garbage
+      if (hasUninitCppFixedArray && !trimmed.includes("=") && !trimmed.includes("{")) {
+        out[out.length - 1] = raw.replace(
+          /(\b[A-Za-z_]\w*\s*\[\s*\d+\s*\])(\s*[;,])/g,
+          "$1{}$2",
+        );
+      }
+    }
+
+    // Check if this is a single-line `if (...) stmt;` not followed by `else` (safe to instrument right after)
+    let isInstrumentableSingleLineIf = false;
+    if (/^if\s*\(/.test(trimmed) && endsWithSemicolon && opens === 0 && closes === 0) {
+      let nextNonEmpty = "";
+      for (let k = i + 1; k < lines.length; k++) {
+        const t = lines[k].trim();
+        if (!t || t.startsWith("//") || t.startsWith("/*") || t.startsWith("*")) continue;
+        nextNonEmpty = t;
+        break;
+      }
+      if (!/^else\b/.test(nextNonEmpty)) {
+        isInstrumentableSingleLineIf = true;
+      }
     }
 
     // Mark previously-uninitialized variables as readable once they get assigned
-    if (endsWithSemicolon && !isControlHeader) {
+    if (endsWithSemicolon && (!isControlHeader || isInstrumentableSingleLineIf)) {
       for (const v of active.vars) {
         if (v.ready === false && looksAssigned(trimmed, v.name)) v.ready = true;
       }
@@ -646,7 +708,7 @@ function instrumentCStyle(
     if (
       skipThisLine ||
       !endsWithSemicolon ||
-      isControlHeader ||
+      (isControlHeader && !isInstrumentableSingleLineIf) ||
       trimmed.startsWith("}") ||
       SKIP_START_RE.test(trimmed) ||
       trimmed.startsWith("#")
@@ -722,9 +784,31 @@ function parseCStyleTrace(
         if (!name) continue;
 
         let val: unknown = valRaw;
-        if (
+        if (lang === "cpp" && (type.startsWith("std::vector<") || type.includes("["))) {
+          const decoded = percentDecode(valRaw).trim();
+          if (decoded.startsWith("[") && decoded.endsWith("]")) {
+            const inner = decoded.slice(1, -1).trim();
+            if (!inner) {
+              val = [];
+            } else {
+              const elemType = type.startsWith("std::vector<")
+                ? type.slice("std::vector<".length, -1)
+                : type.slice(0, type.indexOf("["));
+              const isNumElem = NUMERIC_TRACE_TYPES.has(elemType);
+              val = inner.split(", ").map((item) => {
+                if (isNumElem) {
+                  const n = Number(item);
+                  return Number.isFinite(n) ? n : item;
+                }
+                return item;
+              });
+            }
+          } else {
+            val = decoded;
+          }
+        } else if (
           lang === "cpp" &&
-          (type === "std::string" || type === "string" || type === "char" || type.startsWith("std::vector<"))
+          (type === "std::string" || type === "string" || type === "char")
         ) {
           val = percentDecode(valRaw);
         } else if (NUMERIC_TRACE_TYPES.has(type)) {

@@ -69,6 +69,7 @@ type CompilerTerminalProps = {
   onCopyOutput: () => void;
   hasCopyableOutput: boolean;
   fullscreen?: boolean;
+  modeSwitch?: React.ReactNode;
 };
 
 export function CompilerTerminal({
@@ -91,6 +92,7 @@ export function CompilerTerminal({
   onCopyOutput,
   hasCopyableOutput,
   fullscreen,
+  modeSwitch,
 }: CompilerTerminalProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -252,9 +254,15 @@ export function CompilerTerminal({
     <div className={cn("flex min-w-0 flex-col bg-panel", fullscreen && "min-h-0")}>
       {/* Terminal Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel-2/60 px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <Terminal className="h-4 w-4 text-brand-500" />
-          <span className="text-[12px] font-extrabold text-ink">Interactive Terminal</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {modeSwitch ? (
+            modeSwitch
+          ) : (
+            <>
+              <Terminal className="h-4 w-4 text-brand-500" />
+              <span className="text-[12px] font-extrabold text-ink">Interactive Terminal</span>
+            </>
+          )}
           {inputSession ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-600 dark:text-amber-300">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
