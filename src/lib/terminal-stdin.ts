@@ -422,15 +422,19 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
         "";
       rawPrompts.push(inlinePrompt);
 
-      // If this is the first stdin read and sits inside a loop without an inline prompt, look right before the loop header for a banner prompt (e.g. `cout << "Enter 6 prices: ";`)
-      if (readCount === 1 && !inlinePrompt && (loopStack.length > 0 || isLoopHeader)) {
-        for (let k = i - 1; k >= Math.max(0, i - 4); k--) {
+      // If this is the first stdin read and sits inside a loop, look right before the loop header for a banner prompt (e.g. `cout << "Enter 6 prices: ";` or `cout << "Enter scores for 5 students:";`)
+      if (readCount === 1 && (loopStack.length > 0 || isLoopHeader)) {
+        let sawLoopHeader = isLoopHeader;
+        for (let k = i - 1; k >= Math.max(0, i - 5); k--) {
           const prevTrim = lines[k].trim();
-          if (!prevTrim || prevTrim === "{" || /^(?:for|while|do|loop|until|repeat)\b/.test(prevTrim)) {
+          if (!prevTrim || prevTrim === "{") continue;
+          if (/^(?:for|while|do|loop|until|repeat)\b/.test(prevTrim)) {
+            sawLoopHeader = true;
             continue;
           }
+          if (!sawLoopHeader) continue;
           const preBanner = extractPromptFromLine(prevTrim);
-          if (preBanner) headerPrompt = preBanner;
+          if (preBanner && preBanner !== inlinePrompt) headerPrompt = preBanner;
           break;
         }
       }
@@ -527,6 +531,93 @@ export function analyzeStdinNeeds(source: string): StdinAnalysis {
     loopStopValue,
     dynamicLoop,
   };
+}
+
+function buildPromptPattern(promptText: string): RegExp | null {
+  const base = promptText.replace(/:\s*$/, "").trim();
+  if (base.length < 2) return null;
+  const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Match the prompt text, optional dynamic index like ` 1` (from `cout << "Student " << i+1 << ": "`), optional `:`, and trailing spaces/newline
+  return new RegExp(`${escaped}(?:\\s+\\d+)?\\s*:?[ \\t]*(?:\\r?\\n)?`);
+}
+
+/**
+ * Remove leading prompts from program stdout that were already shown line-by-line
+ * during interactive terminal input, so stdout only displays the remaining program output.
+ */
+export function stripShownPromptsFromStdout(stdout: string, shownPrompts: string[]): string {
+  if (!stdout || shownPrompts.length === 0) return stdout;
+  let remaining = stdout;
+
+  for (const rawPrompt of shownPrompts) {
+    const pattern = buildPromptPattern(rawPrompt);
+    if (!pattern) continue;
+    const anchored = new RegExp(`^[ \\t]*${pattern.source}`);
+    const match = remaining.match(anchored);
+    if (!match) break;
+    remaining = remaining.slice(match[0].length);
+  }
+
+  return remaining;
+}
+
+export type InterleavedChunk = {
+  kind: "out" | "in";
+  text: string;
+};
+
+/**
+ * Interleave user stdin values right after their corresponding output prompts so
+ * batch runs (e.g. Output + Stdin mode) display line-by-line like a real terminal
+ * instead of clumping all prompts together.
+ */
+export function interleaveStdoutWithStdin(
+  stdout: string,
+  stdin: string,
+  prompts: string[],
+  tokenReads: boolean,
+): InterleavedChunk[] | null {
+  if (!stdout || !stdin.trim()) return null;
+  const nonEmptyPrompts = prompts.filter((p) => p.replace(/:\s*$/, "").trim().length >= 2);
+  if (nonEmptyPrompts.length === 0) return null;
+
+  const rawLines = stdin.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n");
+  const values =
+    tokenReads && rawLines.length < prompts.length
+      ? stdin.trim().split(/\s+/).filter(Boolean)
+      : rawLines;
+  if (values.length === 0) return null;
+
+  const chunks: InterleavedChunk[] = [];
+  let cursor = 0;
+  let matchedAny = false;
+
+  const limit = Math.min(values.length, Math.max(prompts.length, values.length));
+  for (let i = 0; i < limit; i++) {
+    const promptText = prompts[i] ?? prompts[prompts.length - 1] ?? "";
+    const pattern = buildPromptPattern(promptText);
+    if (!pattern) break;
+
+    const slice = stdout.slice(cursor);
+    const match = slice.match(pattern);
+    if (!match || match.index === undefined) break;
+
+    matchedAny = true;
+    const beforeAndPrompt = slice.slice(0, match.index + match[0].length);
+    const cleanPromptPart = beforeAndPrompt.replace(/[ \t]*\r?\n$/, "");
+    const spacer = cleanPromptPart.endsWith(" ") ? "" : " ";
+    chunks.push({ kind: "out", text: `${cleanPromptPart}${spacer}` });
+    chunks.push({ kind: "in", text: `${values[i]}\n` });
+    cursor += match.index + match[0].length;
+  }
+
+  if (!matchedAny) return null;
+
+  const tail = stdout.slice(cursor);
+  if (tail) {
+    chunks.push({ kind: "out", text: tail });
+  }
+  return chunks;
 }
 
 export function getShellCommand(spec: CompilerSpec, jsRuntime: "browser" | "node" = "browser"): string {

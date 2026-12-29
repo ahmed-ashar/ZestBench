@@ -35,7 +35,12 @@ import { formatCompilerCode } from "@/lib/code-formatter";
 import { buildShareUrl, readShareFromHash } from "@/lib/code-share";
 import { getCompilerBySlug } from "@/lib/compilers";
 import { visualizeJavaScript } from "@/lib/js-visualizer";
-import { analyzeStdinNeeds, getShellCommand } from "@/lib/terminal-stdin";
+import {
+  analyzeStdinNeeds,
+  getShellCommand,
+  interleaveStdoutWithStdin,
+  stripShownPromptsFromStdout,
+} from "@/lib/terminal-stdin";
 import { cn, copyText, downloadText } from "@/lib/utils";
 import { VISUALIZABLE_SLUGS, type VisualizeResponse } from "@/lib/visualizer-types";
 
@@ -290,7 +295,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         skipCommandHeader?: boolean;
         echoStdin?: boolean;
         commandLabel?: string;
-        shownHeaderPrompt?: string;
+        shownPrompts?: string[];
       },
     ) => {
       if (!spec || running || visualizing) return;
@@ -307,7 +312,11 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       if (!opts?.skipCommandHeader) {
         preItems.push({ kind: "command", promptTag, text: cmdText });
       }
-      if (opts?.echoStdin && effectiveStdin.trim()) {
+      // Only echo raw stdin lines upfront if stdout won't interleave with named prompts
+      const hasNamedPrompts = stdinAnalysis.prompts.some(
+        (p) => p.replace(/:\s*$/, "").trim().length >= 2,
+      );
+      if (opts?.echoStdin && effectiveStdin.trim() && !hasNamedPrompts) {
         for (const ln of effectiveStdin.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n")) {
           preItems.push({ kind: "stdin", label: "stdin › ", text: ln });
         }
@@ -347,16 +356,33 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         if (result.compileOutput) {
           postItems.push({ kind: "compile", text: result.compileOutput });
         }
-        let terminalStdout = result.stdout;
-        if (terminalStdout && opts?.shownHeaderPrompt) {
-          const prefix = opts.shownHeaderPrompt.trim();
-          const trimmedStart = terminalStdout.trimStart();
-          if (prefix && trimmedStart.startsWith(prefix)) {
-            terminalStdout = trimmedStart.slice(prefix.length).replace(/^[ \t]*\r?\n?/, "");
+
+        if (result.stdout) {
+          if (opts?.shownPrompts && opts.shownPrompts.length > 0) {
+            const remaining = stripShownPromptsFromStdout(result.stdout, opts.shownPrompts);
+            if (remaining.trim()) {
+              postItems.push({ kind: "stdout", text: remaining });
+            }
+          } else {
+            const interleaved = effectiveStdin.trim()
+              ? interleaveStdoutWithStdin(
+                  result.stdout,
+                  effectiveStdin,
+                  stdinAnalysis.prompts,
+                  stdinAnalysis.tokenReads,
+                )
+              : null;
+            if (interleaved) {
+              postItems.push({ kind: "stdout", text: result.stdout, interleaved });
+            } else {
+              if (opts?.echoStdin && effectiveStdin.trim() && hasNamedPrompts) {
+                for (const ln of effectiveStdin.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n")) {
+                  postItems.push({ kind: "stdin", label: "stdin › ", text: ln });
+                }
+              }
+              postItems.push({ kind: "stdout", text: result.stdout });
+            }
           }
-        }
-        if (terminalStdout) {
-          postItems.push({ kind: "stdout", text: terminalStdout });
         }
         if (result.stderr) {
           postItems.push({ kind: "stderr", text: result.stderr });
@@ -424,6 +450,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       setInputSession({
         command: cmdText,
         collectedLines: [],
+        shownPrompts: headerPrompt ? [headerPrompt] : [],
         expectedLines: forceMultiLine ? 1 : Math.max(1, stdinAnalysis.expectedLines),
         insideLoop: forceMultiLine ? true : stdinAnalysis.insideLoop,
         prompts: forceMultiLine ? [] : stdinAnalysis.prompts,
@@ -469,8 +496,13 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
           ? inputSession.prompts[idx % inputSession.prompts.length]
           : inputSession.prompts[idx];
       const clean = detected ? detected.replace(/:\s*$/, "") : "";
+      const isRepeatedPrompt =
+        Boolean(clean) &&
+        !inputSession.insideLoop &&
+        inputSession.expectedLines > 1 &&
+        inputSession.prompts.filter((p) => p.replace(/:\s*$/, "") === clean).length > 1;
       const label = clean
-        ? !inputSession.insideLoop && inputSession.expectedLines > 1
+        ? isRepeatedPrompt
           ? `${clean} (${idx + 1}/${inputSession.expectedLines}): `
           : `${clean}: `
         : inputSession.headerPrompt
@@ -483,6 +515,9 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       appendEntries([{ kind: "stdin", label, text: line }]);
 
       const nextLines = [...inputSession.collectedLines, line];
+      const nextShownPrompts = detected
+        ? [...inputSession.shownPrompts, detected]
+        : inputSession.shownPrompts;
 
       // If this line supplies the count variable for a dynamic loop (e.g. `cin >> n; for (i=0; i<n; i++)`), lock in exact expectedLines
       if (inputSession.dynamicLoop && inputSession.collectedLines.length === inputSession.dynamicLoop.countLineIndex) {
@@ -494,11 +529,10 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
             inputSession.dynamicLoop.baseLinesAfter;
 
           if (totalExpected <= nextLines.length) {
-            const shownHeaderPrompt = inputSession.headerPrompt;
             setInputSession(null);
             void executeRun(nextLines.join("\n") + "\n", {
               skipCommandHeader: true,
-              shownHeaderPrompt,
+              shownPrompts: nextShownPrompts,
             });
             return;
           }
@@ -514,6 +548,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
             setInputSession({
               ...inputSession,
               collectedLines: nextLines,
+              shownPrompts: nextShownPrompts,
               expectedLines: totalExpected,
               insideLoop: false,
               prompts: expandedPrompts,
@@ -527,6 +562,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       setInputSession({
         ...inputSession,
         collectedLines: nextLines,
+        shownPrompts: nextShownPrompts,
       });
     },
     [inputSession, appendEntries, executeRun],
@@ -540,6 +576,8 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         ? [...inputSession.collectedLines, currentDraft]
         : [...inputSession.collectedLines];
 
+      let finalShownPrompts = [...inputSession.shownPrompts];
+
       if (includeDraft) {
         const idx = inputSession.tokenReads
           ? inputSession.collectedLines.reduce(
@@ -552,8 +590,13 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
             ? inputSession.prompts[idx % inputSession.prompts.length]
             : inputSession.prompts[idx];
         const clean = detected ? detected.replace(/:\s*$/, "") : "";
+        const isRepeatedPrompt =
+          Boolean(clean) &&
+          !inputSession.insideLoop &&
+          inputSession.expectedLines > 1 &&
+          inputSession.prompts.filter((p) => p.replace(/:\s*$/, "") === clean).length > 1;
         const label = clean
-          ? !inputSession.insideLoop && inputSession.expectedLines > 1
+          ? isRepeatedPrompt
             ? `${clean} (${idx + 1}/${inputSession.expectedLines}): `
             : `${clean}: `
           : inputSession.headerPrompt
@@ -564,12 +607,14 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               ? `input (${idx + 1}/${inputSession.expectedLines}) › `
               : "stdin › ";
         appendEntries([{ kind: "stdin", label, text: currentDraft || "(empty)" }]);
+        if (detected) {
+          finalShownPrompts = [...finalShownPrompts, detected];
+        }
       }
 
       const finalStdin = allLines.join("\n") + (allLines.length > 0 ? "\n" : "");
-      const shownHeaderPrompt = inputSession.headerPrompt;
       setInputSession(null);
-      void executeRun(finalStdin, { skipCommandHeader: true, shownHeaderPrompt });
+      void executeRun(finalStdin, { skipCommandHeader: true, shownPrompts: finalShownPrompts });
     },
     [inputSession, appendEntries, executeRun],
   );
@@ -1441,11 +1486,37 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
                         </div>
                       ) : null}
 
-                      {output.stdout ? (
-                        <pre className="whitespace-pre-wrap break-words text-emerald-300">
-                          {output.stdout}
-                        </pre>
-                      ) : null}
+                      {output.stdout ? (() => {
+                        const interleaved = lastStdin.trim()
+                          ? interleaveStdoutWithStdin(
+                              output.stdout,
+                              lastStdin,
+                              stdinAnalysis.prompts,
+                              stdinAnalysis.tokenReads,
+                            )
+                          : null;
+                        if (interleaved) {
+                          return (
+                            <pre className="whitespace-pre-wrap break-words text-emerald-300">
+                              {interleaved.map((chunk, cIdx) => (
+                                <span
+                                  key={cIdx}
+                                  className={
+                                    chunk.kind === "in" ? "font-semibold text-sky-300" : undefined
+                                  }
+                                >
+                                  {chunk.text}
+                                </span>
+                              ))}
+                            </pre>
+                          );
+                        }
+                        return (
+                          <pre className="whitespace-pre-wrap break-words text-emerald-300">
+                            {output.stdout}
+                          </pre>
+                        );
+                      })() : null}
 
                       {output.stderr ? (
                         <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">

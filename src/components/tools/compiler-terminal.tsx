@@ -15,7 +15,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/ui";
 import type { CompilerSpec } from "@/lib/compilers";
-import type { DynamicLoopSpec, StdinAnalysis } from "@/lib/terminal-stdin";
+import type { DynamicLoopSpec, InterleavedChunk, StdinAnalysis } from "@/lib/terminal-stdin";
 import { cn } from "@/lib/utils";
 
 export type TerminalRunMetrics = {
@@ -29,7 +29,7 @@ export type TerminalRunMetrics = {
 export type TerminalEntryInput =
   | { kind: "command"; text: string; promptTag: string }
   | { kind: "stdin"; label?: string; text: string }
-  | { kind: "stdout"; text: string }
+  | { kind: "stdout"; text: string; interleaved?: InterleavedChunk[] }
   | { kind: "compile"; text: string }
   | { kind: "stderr"; text: string }
   | { kind: "error"; title: string; text: string }
@@ -42,6 +42,7 @@ export type TerminalEntry = TerminalEntryInput & { id: number };
 export type TerminalInputSession = {
   command: string;
   collectedLines: string[];
+  shownPrompts: string[];
   expectedLines: number;
   insideLoop: boolean;
   prompts: string[];
@@ -152,7 +153,11 @@ export function CompilerTerminal({
         : inputSession.prompts[idx];
     if (detected) {
       const clean = detected.replace(/:\s*$/, "");
-      if (!inputSession.insideLoop && inputSession.expectedLines > 1) {
+      const isRepeatedPrompt =
+        !inputSession.insideLoop &&
+        inputSession.expectedLines > 1 &&
+        inputSession.prompts.filter((p) => p.replace(/:\s*$/, "") === clean).length > 1;
+      if (isRepeatedPrompt) {
         return `${clean} (${idx + 1}/${inputSession.expectedLines}): `;
       }
       return `${clean}: `;
@@ -416,6 +421,23 @@ export function CompilerTerminal({
               );
             }
             if (entry.kind === "stdout") {
+              if (entry.interleaved && entry.interleaved.length > 0) {
+                return (
+                  <pre
+                    key={entry.id}
+                    className="whitespace-pre-wrap break-words text-[13px] text-emerald-300"
+                  >
+                    {entry.interleaved.map((chunk, cIdx) => (
+                      <span
+                        key={cIdx}
+                        className={chunk.kind === "in" ? "font-semibold text-sky-300" : undefined}
+                      >
+                        {chunk.text}
+                      </span>
+                    ))}
+                  </pre>
+                );
+              }
               return (
                 <pre
                   key={entry.id}
