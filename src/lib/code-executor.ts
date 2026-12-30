@@ -20,7 +20,189 @@ export type ExecutionResult = {
   timeMs?: number;
   memoryKb?: number;
   engine: ExecutionEngineName;
+  updatedFiles?: CompilerFile[];
 };
+
+const MAX_CAPTURED_FILES = 8;
+const MAX_CAPTURED_FILE_BYTES = 16_384;
+const SAFE_CAPTURED_NAME_RE = /^[A-Za-z0-9_.-]{1,48}$/;
+const IGNORED_CAPTURED_FILES = new Set([
+  "compilation-result.json",
+  "output.s",
+  "output.o",
+  "a.out",
+  "__zb_fs_sync.c",
+  "__zb_fs_sync.cpp",
+  "__zb_fs_sync.o",
+]);
+
+const C_CPP_FILE_IO_RE =
+  /\b(?:fopen|freopen|ofstream|fstream|filesystem)\b|\b(?:open|creat)\s*\(/;
+const PYTHON_FILE_IO_RE =
+  /\b(?:write_text|write_bytes|shutil|os\.rename|os\.replace)\b|\b(?:open|Path)\s*\(/;
+
+const C_FS_SYNC_SOURCE = `#include <dirent.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+
+static int __zb_skip_name(const char *n) {
+    if (!n || n[0] == '.') return 1;
+    if (strcmp(n, "compilation-result.json") == 0) return 1;
+    if (strcmp(n, "output.s") == 0 || strcmp(n, "output.o") == 0 || strcmp(n, "a.out") == 0) return 1;
+    if (strncmp(n, "__zb_fs_sync", 12) == 0) return 1;
+    if (strncmp(n, "example", 7) == 0 && (n[7] == '\\0' || n[7] == '.')) return 1;
+    return 0;
+}
+
+__attribute__((destructor)) static void __zb_dump_files(void) {
+    DIR *d = opendir(".");
+    if (!d) return;
+    static const char hex[] = "0123456789abcdef";
+    unsigned char buf[16385];
+    struct dirent *e;
+    int opened_block = 0;
+    int count = 0;
+    while ((e = readdir(d)) != NULL && count < 12) {
+        if (__zb_skip_name(e->d_name)) continue;
+        struct stat st;
+        if (stat(e->d_name, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+        if ((st.st_mode & 0111) != 0) continue;
+        if (st.st_size < 0 || st.st_size > 16384) continue;
+        FILE *f = fopen(e->d_name, "rb");
+        if (!f) continue;
+        size_t n = fread(buf, 1, 16385, f);
+        fclose(f);
+        if (n > 16384) continue;
+        if (n > 0 && memchr(buf, 0, n) != NULL) continue;
+        if (!opened_block) {
+            fputs("\\n__ZB_FS_BEGIN__\\n", stderr);
+            opened_block = 1;
+        }
+        fprintf(stderr, "__ZB_FILE__%s|", e->d_name);
+        for (size_t i = 0; i < n; i++) {
+            fputc(hex[buf[i] >> 4], stderr);
+            fputc(hex[buf[i] & 0x0f], stderr);
+        }
+        fputc('\\n', stderr);
+        count++;
+    }
+    if (opened_block) {
+        fputs("__ZB_FS_END__\\n", stderr);
+        fflush(stderr);
+    }
+    closedir(d);
+}
+`;
+
+function shouldCaptureRuntimeFiles(
+  langId: string,
+  code: string,
+  files: CompilerFile[],
+): boolean {
+  if (langId === "c" || langId === "cpp") {
+    if (C_CPP_FILE_IO_RE.test(code)) return true;
+    return files.some(
+      (f) => /\.(?:c|cpp|cc|cxx|h|hpp)$/i.test(f.name) && C_CPP_FILE_IO_RE.test(f.content),
+    );
+  }
+  if (langId === "python") {
+    if (PYTHON_FILE_IO_RE.test(code)) return true;
+    return files.some((f) => /\.py$/i.test(f.name) && PYTHON_FILE_IO_RE.test(f.content));
+  }
+  return false;
+}
+
+function wrapPythonWithFsSync(code: string): string {
+  const b64 = Buffer.from(code, "utf8").toString("base64");
+  return [
+    "import base64 as _zb_b, os as _zb_o, sys as _zb_s",
+    "try:",
+    `    exec(compile(_zb_b.b64decode("${b64}").decode("utf-8"), "main.py", "exec"), {"__name__": "__main__"})`,
+    "finally:",
+    "    _zb_emitted = False",
+    "    _zb_count = 0",
+    '    for _zb_n in sorted(_zb_o.listdir(".")):',
+    '        if _zb_count >= 12 or _zb_n.startswith(".") or _zb_n in ("compilation-result.json", "output.s", "output.o", "a.out") or _zb_n == "example" or _zb_n.startswith("example.") or not _zb_o.path.isfile(_zb_n):',
+    "            continue",
+    "        try:",
+    '            _zb_d = open(_zb_n, "rb").read(16385)',
+    '            if len(_zb_d) <= 16384 and b"\\x00" not in _zb_d:',
+    "                if not _zb_emitted:",
+    '                    _zb_s.stderr.write("\\n__ZB_FS_BEGIN__\\n")',
+    "                    _zb_emitted = True",
+    '                _zb_s.stderr.write("__ZB_FILE__" + _zb_n + "|" + _zb_d.hex() + "\\n")',
+    "                _zb_count += 1",
+    "        except Exception:",
+    "            pass",
+    "    if _zb_emitted:",
+    '        _zb_s.stderr.write("__ZB_FS_END__\\n")',
+    "        _zb_s.stderr.flush()",
+    "",
+  ].join("\n");
+}
+
+function extractSyncedFiles(
+  rawStderr: string,
+  originalFiles: CompilerFile[],
+  mainFilename: string,
+): { stderr: string; updatedFiles: CompilerFile[] } {
+  if (!rawStderr.includes("__ZB_FS_BEGIN__")) {
+    return { stderr: rawStderr, updatedFiles: [] };
+  }
+
+  const originalByLower = new Map<string, string>();
+  for (const f of originalFiles) {
+    originalByLower.set(f.name.toLowerCase(), f.content);
+  }
+  const mainLower = mainFilename.toLowerCase();
+  const captured = new Map<string, CompilerFile>();
+
+  const cleanedStderr = rawStderr.replace(
+    /\n?__ZB_FS_BEGIN__\n([\s\S]*?)__ZB_FS_END__\n?/g,
+    (_full, body: string) => {
+      for (const line of body.split("\n")) {
+        if (!line.startsWith("__ZB_FILE__")) continue;
+        const rest = line.slice("__ZB_FILE__".length);
+        const sep = rest.indexOf("|");
+        if (sep <= 0) continue;
+        const name = rest.slice(0, sep).trim();
+        const hex = rest.slice(sep + 1).trim();
+        const lower = name.toLowerCase();
+        if (
+          !SAFE_CAPTURED_NAME_RE.test(name) ||
+          name.includes("..") ||
+          name.startsWith(".") ||
+          IGNORED_CAPTURED_FILES.has(lower) ||
+          lower === mainLower ||
+          /^example(?:\.|$)/i.test(name)
+        ) {
+          continue;
+        }
+        if (
+          hex.length % 2 !== 0 ||
+          hex.length > MAX_CAPTURED_FILE_BYTES * 2 ||
+          (hex.length > 0 && !/^[0-9a-f]+$/i.test(hex))
+        ) {
+          continue;
+        }
+        const decoded = hex.length > 0 ? Buffer.from(hex, "hex").toString("utf8") : "";
+        if (originalByLower.has(lower) && originalByLower.get(lower) === decoded) {
+          continue;
+        }
+        if (captured.size < MAX_CAPTURED_FILES || captured.has(lower)) {
+          captured.set(lower, { name, content: decoded });
+        }
+      }
+      return "";
+    },
+  );
+
+  return {
+    stderr: cleanedStderr,
+    updatedFiles: Array.from(captured.values()),
+  };
+}
 
 type ProviderId = "godbolt" | "judge0" | "codapi" | "wandbox";
 
@@ -93,12 +275,16 @@ async function runGodbolt(
   const compilerId = spec.godboltCompiler;
   if (!compilerId) throw new Error("Godbolt compiler not configured");
 
+  const captureFs = shouldCaptureRuntimeFiles(spec.id, code, files);
+
   // Godbolt saves Java sources as example.java, so top-level `public class Main`
   // would fail javac's filename check unless we drop the `public` modifier.
   const preparedSource =
     spec.id === "java"
       ? code.replace(/\bpublic\s+(class|interface|enum|record)\s+([A-Za-z_]\w*)/g, "$1 $2")
-      : code;
+      : spec.id === "python" && captureFs
+        ? wrapPythonWithFsSync(code)
+        : code;
 
   const godboltFiles = files.map((f) => ({
     filename: f.name,
@@ -107,7 +293,17 @@ async function runGodbolt(
         ? f.content.replace(/\bpublic\s+(class|interface|enum|record)\s+([A-Za-z_]\w*)/g, "$1 $2")
         : f.content,
   }));
+
+  const userArgParts: string[] = [];
   const extraUserArgs = getGodboltExtraSourceArgs(spec.id, files);
+  if (extraUserArgs) userArgParts.push(extraUserArgs);
+
+  if (captureFs && (spec.id === "c" || spec.id === "cpp")) {
+    const syncFilename = spec.id === "c" ? "__zb_fs_sync.c" : "__zb_fs_sync.cpp";
+    godboltFiles.push({ filename: syncFilename, contents: C_FS_SYNC_SOURCE });
+    userArgParts.push(syncFilename);
+  }
+  const combinedUserArgs = userArgParts.join(" ");
 
   const started = Date.now();
   const controller = new AbortController();
@@ -130,7 +326,7 @@ async function runGodbolt(
           source: preparedSource,
           ...(godboltFiles.length > 0 ? { files: godboltFiles } : {}),
           options: {
-            ...(extraUserArgs ? { userArguments: extraUserArgs } : {}),
+            ...(combinedUserArgs ? { userArguments: combinedUserArgs } : {}),
             compilerOptions: { executorRequest: true },
             executeParameters: { args: [], stdin },
             filters: { execute: true },
@@ -168,16 +364,21 @@ async function runGodbolt(
     const buildStdout = joinGodboltLines(data.buildResult?.stdout);
     const buildStderr = joinGodboltLines(data.buildResult?.stderr);
     const runStdout = joinGodboltLines(data.stdout);
-    const runStderr = joinGodboltLines(data.stderr);
+    const runStderrRaw = joinGodboltLines(data.stderr);
 
     // If the compiler itself didn't execute (compile error), Compiler Explorer puts
     // diagnostics in buildResult.stderr or top-level stderr.
     const didExecute = Boolean(data.didExecute);
+    const { stderr: cleanRunStderr, updatedFiles } =
+      didExecute && captureFs
+        ? extractSyncedFiles(runStderrRaw, files, spec.filename)
+        : { stderr: runStderrRaw, updatedFiles: [] };
+
     const compileOutput = didExecute
       ? [buildStderr, buildStdout].filter(Boolean).join("\n")
-      : [buildStderr, buildStdout, runStderr].filter(Boolean).join("\n");
+      : [buildStderr, buildStdout, runStderrRaw].filter(Boolean).join("\n");
 
-    const stderr = didExecute ? runStderr : "";
+    const stderr = didExecute ? cleanRunStderr : "";
     const exitCode = typeof data.code === "number" ? data.code : didExecute ? 0 : 1;
     const execTimeNum =
       typeof data.execTime === "number"
@@ -203,6 +404,7 @@ async function runGodbolt(
       exitCode: data.timedOut ? 1 : exitCode,
       timeMs: Number.isFinite(execTimeNum) ? Math.round(execTimeNum) : Date.now() - started,
       engine: "Compiler Explorer",
+      ...(updatedFiles.length > 0 ? { updatedFiles } : {}),
     };
   } finally {
     clearTimeout(timer);

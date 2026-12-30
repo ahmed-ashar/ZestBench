@@ -121,6 +121,7 @@ type RunOutput = {
   timeMs?: number;
   memoryKb?: number;
   engine: string;
+  updatedFiles?: CompilerFile[];
 };
 
 type HistoryItem = {
@@ -171,20 +172,61 @@ async function runBrowserJs(code: string, extraFiles: CompilerFile[] = []): Prom
     },
   };
 
-  const fileLookup = new Map<string, string>();
+  const originalByLower = new Map<string, string>();
+  const workingFiles = new Map<string, CompilerFile>();
   for (const f of extraFiles) {
-    fileLookup.set(f.name, f.content);
-    fileLookup.set(`./${f.name}`, f.content);
-    if (f.name.endsWith(".js")) {
-      fileLookup.set(f.name.slice(0, -3), f.content);
-      fileLookup.set(`./${f.name.slice(0, -3)}`, f.content);
-    }
+    const lower = f.name.toLowerCase();
+    originalByLower.set(lower, f.content);
+    workingFiles.set(lower, { name: f.name, content: f.content });
   }
 
+  const normalizeName = (raw: string): string => {
+    const clean = String(raw ?? "").trim().replace(/^\.\//, "");
+    if (!SAFE_FILENAME_RE.test(clean) || clean.includes("..") || clean.startsWith(".")) {
+      throw new Error(`Invalid filename: ${raw}`);
+    }
+    return clean;
+  };
+
   const readFile = (name: string): string => {
-    const content = fileLookup.get(name) ?? fileLookup.get(name.replace(/^\.\//, ""));
-    if (content === undefined) throw new Error(`File not found: ${name}`);
-    return content;
+    const clean = String(name ?? "").trim().replace(/^\.\//, "");
+    const direct = workingFiles.get(clean.toLowerCase());
+    if (direct !== undefined) return direct.content;
+    if (!clean.endsWith(".js")) {
+      const withJs = workingFiles.get(`${clean}.js`.toLowerCase());
+      if (withJs !== undefined) return withJs.content;
+    }
+    throw new Error(`File not found: ${name}`);
+  };
+
+  const writeFile = (name: string, content: unknown): void => {
+    const clean = normalizeName(name);
+    const lower = clean.toLowerCase();
+    const existing = workingFiles.get(lower);
+    workingFiles.set(lower, { name: existing?.name ?? clean, content: String(content ?? "") });
+  };
+
+  const appendFile = (name: string, content: unknown): void => {
+    const clean = normalizeName(name);
+    const lower = clean.toLowerCase();
+    const existing = workingFiles.get(lower);
+    const prev = existing?.content ?? "";
+    workingFiles.set(lower, {
+      name: existing?.name ?? clean,
+      content: prev + String(content ?? ""),
+    });
+  };
+
+  const collectUpdatedFiles = (): CompilerFile[] => {
+    const changed: CompilerFile[] = [];
+    for (const [lower, file] of workingFiles.entries()) {
+      if (originalByLower.has(lower) && originalByLower.get(lower) === file.content) {
+        continue;
+      }
+      changed.push(file);
+      if (changed.length >= MAX_EXTRA_FILES) break;
+    }
+    return changed;
   };
 
   const localRequire = (modPath: string): unknown => {
@@ -193,14 +235,25 @@ async function runBrowserJs(code: string, extraFiles: CompilerFile[] = []): Prom
       return JSON.parse(content) as unknown;
     }
     const mod: { exports: unknown } = { exports: {} };
-    const modFn = new Function("module", "exports", "console", "require", "readFile", content) as (
+    const modFn = new Function(
+      "module",
+      "exports",
+      "console",
+      "require",
+      "readFile",
+      "writeFile",
+      "appendFile",
+      content,
+    ) as (
       m: { exports: unknown },
       e: unknown,
       c: typeof mockConsole,
       r: (p: string) => unknown,
       rf: (n: string) => string,
+      wf: (n: string, data: unknown) => void,
+      af: (n: string, data: unknown) => void,
     ) => void;
-    modFn(mod, mod.exports, mockConsole, localRequire, readFile);
+    modFn(mod, mod.exports, mockConsole, localRequire, readFile, writeFile, appendFile);
     return mod.exports;
   };
 
@@ -211,12 +264,15 @@ async function runBrowserJs(code: string, extraFiles: CompilerFile[] = []): Prom
       c: typeof mockConsole,
       r: (p: string) => unknown,
       rf: (n: string) => string,
+      wf: (n: string, data: unknown) => void,
+      af: (n: string, data: unknown) => void,
     ) => Promise<unknown>;
-    const fn = new AsyncFunction("console", "require", "readFile", code);
-    const result = await fn(mockConsole, localRequire, readFile);
+    const fn = new AsyncFunction("console", "require", "readFile", "writeFile", "appendFile", code);
+    const result = await fn(mockConsole, localRequire, readFile, writeFile, appendFile);
     if (result !== undefined && logs.length === 0) {
       logs.push(formatArg(result));
     }
+    const updatedFiles = collectUpdatedFiles();
     return {
       stdout: logs.join("\n"),
       stderr: errs.join("\n"),
@@ -225,8 +281,10 @@ async function runBrowserJs(code: string, extraFiles: CompilerFile[] = []): Prom
       exitCode: 0,
       timeMs: Math.max(1, Math.round(performance.now() - started)),
       engine: "Browser Sandbox",
+      ...(updatedFiles.length > 0 ? { updatedFiles } : {}),
     };
   } catch (err) {
+    const updatedFiles = collectUpdatedFiles();
     return {
       stdout: logs.join("\n"),
       stderr: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
@@ -235,6 +293,7 @@ async function runBrowserJs(code: string, extraFiles: CompilerFile[] = []): Prom
       exitCode: 1,
       timeMs: Math.max(1, Math.round(performance.now() - started)),
       engine: "Browser Sandbox",
+      ...(updatedFiles.length > 0 ? { updatedFiles } : {}),
     };
   }
 }
@@ -253,6 +312,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const [activeFile, setActiveFile] = useState(spec?.filename ?? "main");
   const [addingFile, setAddingFile] = useState(false);
   const [newFileName, setNewFileName] = useState("");
+  const [syncedFiles, setSyncedFiles] = useState<string[]>([]);
   // presetStdin is populated from examples / shared links / classic stdin box; cleared when user chooses interactive prompting
   const [presetStdin, setPresetStdin] = useState(spec?.examples[0]?.stdin ?? "");
   // lastStdin remembers the most recent stdin used (for Share links and Visualize)
@@ -486,6 +546,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       setNetworkError(null);
       setTrace(null);
       setInputSession(null);
+      setSyncedFiles([]);
       setLastStdin(effectiveStdin);
 
       const promptTag = `zestbench@${spec.id}`;
@@ -540,6 +601,36 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         setOutput(result);
         pushHistory(code, effectiveStdin, result);
 
+        const syncedSummaries: string[] = [];
+        const syncedTabNames: string[] = [];
+        if (Array.isArray(result.updatedFiles) && result.updatedFiles.length > 0) {
+          const mainLower = spec.filename.toLowerCase();
+          const nextFiles = extraFiles.map((f) => ({ ...f }));
+          for (const uf of result.updatedFiles) {
+            const lower = uf.name.toLowerCase();
+            if (lower === mainLower) continue;
+            const existingIdx = nextFiles.findIndex((f) => f.name.toLowerCase() === lower);
+            if (existingIdx >= 0) {
+              nextFiles[existingIdx] = { ...nextFiles[existingIdx], content: uf.content };
+              syncedSummaries.push(`${nextFiles[existingIdx].name} (updated)`);
+              syncedTabNames.push(nextFiles[existingIdx].name);
+            } else if (nextFiles.length < MAX_EXTRA_FILES) {
+              nextFiles.push({ name: uf.name, content: uf.content });
+              syncedSummaries.push(`${uf.name} (created)`);
+              syncedTabNames.push(uf.name);
+            }
+          }
+          if (syncedTabNames.length > 0) {
+            setExtraFiles(nextFiles);
+            setSyncedFiles(syncedTabNames.filter((n) => n !== activeFile));
+            toast(
+              syncedTabNames.length === 1
+                ? `${syncedSummaries[0]} — click tab to view`
+                : `Synced ${syncedTabNames.length} workspace files`,
+            );
+          }
+        }
+
         const postItems: TerminalEntryInput[] = [];
         if (result.compileOutput) {
           postItems.push({ kind: "compile", text: result.compileOutput });
@@ -575,7 +666,18 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         if (result.stderr) {
           postItems.push({ kind: "stderr", text: result.stderr });
         }
-        if (!result.stdout && !result.stderr && !result.compileOutput) {
+        if (syncedSummaries.length > 0) {
+          postItems.push({
+            kind: "system",
+            text: `↳ Synced workspace: ${syncedSummaries.join(", ")}`,
+          });
+        }
+        if (
+          !result.stdout &&
+          !result.stderr &&
+          !result.compileOutput &&
+          syncedSummaries.length === 0
+        ) {
           postItems.push({
             kind: "system",
             text: "(program exited cleanly with no stdout output)",
@@ -619,7 +721,19 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         setRunning(false);
       }
     },
-    [spec, running, visualizing, jsRuntime, code, extraFiles, stdinAnalysis, pushHistory, appendEntries],
+    [
+      spec,
+      running,
+      visualizing,
+      jsRuntime,
+      code,
+      extraFiles,
+      activeFile,
+      stdinAnalysis,
+      pushHistory,
+      appendEntries,
+      toast,
+    ],
   );
 
   const startInteractiveInput = useCallback(
@@ -868,6 +982,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       setActiveExample(index);
       setCode(ex.code);
       setExtraFiles([]);
+      setSyncedFiles([]);
       setActiveFile(spec.filename);
       setAddingFile(false);
       setPresetStdin(ex.stdin ?? "");
@@ -1127,6 +1242,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const handleDeleteFile = (name: string) => {
     if (!spec) return;
     setExtraFiles((prev) => prev.filter((f) => f.name !== name));
+    setSyncedFiles((prev) => prev.filter((n) => n !== name));
     if (activeFile === name) {
       setActiveFile(spec.filename);
     }
@@ -1640,6 +1756,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
                 {/* Added extra file tabs */}
                 {extraFiles.map((f) => {
                   const isActive = activeFile === f.name;
+                  const isSynced = syncedFiles.includes(f.name);
                   return (
                     <div
                       key={f.name}
@@ -1649,18 +1766,36 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
                           ? editorDark
                             ? "border-brand-500/50 bg-[#151822] text-zinc-100 shadow-sm"
                             : "border-brand-500/50 bg-white text-zinc-900 shadow-sm"
-                          : editorDark
-                            ? "border-transparent hover:bg-zinc-800/60 hover:text-zinc-200"
-                            : "border-transparent hover:bg-zinc-200/70 hover:text-zinc-900",
+                          : isSynced
+                            ? editorDark
+                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/15"
+                              : "border-emerald-500/40 bg-emerald-50 text-emerald-800 hover:bg-emerald-100/70"
+                            : editorDark
+                              ? "border-transparent hover:bg-zinc-800/60 hover:text-zinc-200"
+                              : "border-transparent hover:bg-zinc-200/70 hover:text-zinc-900",
                       )}
                     >
                       <button
                         type="button"
-                        onClick={() => setActiveFile(f.name)}
+                        onClick={() => {
+                          setActiveFile(f.name);
+                          if (isSynced) {
+                            setSyncedFiles((prev) => prev.filter((n) => n !== f.name));
+                          }
+                        }}
+                        title={isSynced ? `${f.name} updated by program — click to view` : f.name}
                         className="inline-flex items-center gap-1.5 py-1 pl-2.5 pr-1 font-semibold"
                       >
-                        <FileCode2 className="h-3 w-3 text-brand-400" />
+                        <FileCode2
+                          className={cn("h-3 w-3", isSynced ? "text-emerald-400" : "text-brand-400")}
+                        />
                         {f.name}
+                        {isSynced ? (
+                          <span
+                            className="h-1.5 w-1.5 rounded-full bg-emerald-400"
+                            aria-hidden="true"
+                          />
+                        ) : null}
                       </button>
                       <button
                         type="button"
