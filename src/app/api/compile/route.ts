@@ -1,15 +1,19 @@
 import { NextResponse } from "next/server";
-import { executeCompilerCode } from "@/lib/code-executor";
+import { executeCompilerCode, type CompilerFile } from "@/lib/code-executor";
 import { CODE_COMPILERS } from "@/lib/compilers";
 
 type CompileBody = {
   slug?: string;
   code?: string;
   stdin?: string;
+  files?: Array<{ name?: unknown; content?: unknown }>;
 };
 
 const MAX_CODE_LEN = 65_536;
 const MAX_STDIN_LEN = 16_384;
+const MAX_EXTRA_FILES = 8;
+const MAX_TOTAL_FILES_LEN = 65_536;
+const SAFE_FILENAME_RE = /^[A-Za-z0-9_.-]{1,48}$/;
 const MAX_OUTPUT_CHARS = 20_000;
 const MAX_OUTPUT_LINES = 300;
 const MAX_TIMEOUT_CHARS = 2_000;
@@ -58,8 +62,34 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Payload exceeds maximum allowed size." }, { status: 413 });
   }
 
+  const extraFiles: CompilerFile[] = [];
+  if (Array.isArray(body.files)) {
+    if (body.files.length > MAX_EXTRA_FILES) {
+      return NextResponse.json(
+        { error: `Maximum ${MAX_EXTRA_FILES} extra files are allowed.` },
+        { status: 400 },
+      );
+    }
+    const seen = new Set<string>([spec.filename.toLowerCase()]);
+    let totalExtraBytes = 0;
+    for (const rawFile of body.files) {
+      const name = typeof rawFile?.name === "string" ? rawFile.name.trim() : "";
+      const content = typeof rawFile?.content === "string" ? rawFile.content : "";
+      if (!SAFE_FILENAME_RE.test(name) || name.includes("..") || name.startsWith(".")) {
+        return NextResponse.json({ error: `Invalid filename: "${name}"` }, { status: 400 });
+      }
+      if (seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      totalExtraBytes += content.length;
+      if (totalExtraBytes > MAX_TOTAL_FILES_LEN) {
+        return NextResponse.json({ error: "Extra files exceed maximum allowed size." }, { status: 413 });
+      }
+      extraFiles.push({ name, content });
+    }
+  }
+
   try {
-    const result = await executeCompilerCode(spec, code, stdin);
+    const result = await executeCompilerCode(spec, code, stdin, extraFiles);
     const isTimeout =
       result.exitCode === 143 ||
       result.exitCode === 137 ||

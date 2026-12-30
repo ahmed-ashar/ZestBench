@@ -9,16 +9,19 @@ import {
   Download,
   Eraser,
   Eye,
+  FileCode2,
   History,
   Maximize2,
   Minimize2,
   PanelBottom,
   Play,
+  Plus,
   RotateCcw,
   Share2,
   Terminal,
   Upload,
   Wand2,
+  X,
   XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -31,6 +34,7 @@ import {
   type TerminalInputSession,
 } from "@/components/tools/compiler-terminal";
 import { CopyButton, Segmented, Spinner, useToast } from "@/components/ui";
+import type { CompilerFile } from "@/lib/code-executor";
 import { formatCompilerCode } from "@/lib/code-formatter";
 import { buildShareUrl, readShareFromHash } from "@/lib/code-share";
 import { getCompilerBySlug } from "@/lib/compilers";
@@ -43,6 +47,70 @@ import {
 } from "@/lib/terminal-stdin";
 import { cn, copyText, downloadText } from "@/lib/utils";
 import { VISUALIZABLE_SLUGS, type VisualizeResponse } from "@/lib/visualizer-types";
+
+const MAX_EXTRA_FILES = 8;
+const SAFE_FILENAME_RE = /^[A-Za-z0-9_.-]{1,48}$/;
+
+function suggestNextFilename(langId: string, existingNames: Set<string>): string {
+  const candidatesByLang: Record<string, string[]> = {
+    cpp: ["helper.h", "utils.cpp", "data.txt", "math_utils.h", "input.txt"],
+    c: ["helper.h", "utils.c", "data.txt", "input.txt"],
+    python: ["helper.py", "data.txt", "data.json", "utils.py"],
+    java: ["Helper.java", "data.txt", "Utils.java"],
+    javascript: ["utils.js", "data.json", "data.txt"],
+    typescript: ["utils.ts", "data.json", "data.txt"],
+    csharp: ["Helper.cs", "data.txt"],
+    go: ["helper.go", "data.txt"],
+    rust: ["helper.rs", "data.txt"],
+    php: ["helper.php", "data.txt"],
+    ruby: ["helper.rb", "data.txt"],
+    swift: ["Helper.swift", "data.txt"],
+    kotlin: ["Helper.kt", "data.txt"],
+    scala: ["Helper.scala", "data.txt"],
+    dart: ["helper.dart", "data.txt"],
+    r: ["helper.R", "data.csv", "data.txt"],
+  };
+  const list = candidatesByLang[langId] ?? ["helper.txt", "data.txt"];
+  for (const name of list) {
+    if (!existingNames.has(name.toLowerCase())) return name;
+  }
+  for (let i = 2; i <= 12; i++) {
+    const fallback = `file${i}.txt`;
+    if (!existingNames.has(fallback)) return fallback;
+  }
+  return "notes.txt";
+}
+
+function getStarterFileContent(filename: string): string {
+  const lower = filename.toLowerCase();
+  const base = filename.replace(/\.[^.]+$/, "");
+  if (lower.endsWith(".h") || lower.endsWith(".hpp")) {
+    return `#pragma once\n\n// Include this header in main with: #include "${filename}"\ninline int add(int a, int b) {\n    return a + b;\n}\n`;
+  }
+  if (lower.endsWith(".cpp") || lower.endsWith(".cc") || lower.endsWith(".cxx")) {
+    return `// Linked automatically with main.cpp\nint add(int a, int b) {\n    return a + b;\n}\n`;
+  }
+  if (lower.endsWith(".c")) {
+    return `/* Linked automatically with main.c */\nint add(int a, int b) {\n    return a + b;\n}\n`;
+  }
+  if (lower.endsWith(".py")) {
+    return `# Import in main.py with: import ${base}\ndef greet(name):\n    return f"Hello, {name}!"\n`;
+  }
+  if (lower.endsWith(".java")) {
+    const cls = base.replace(/[^A-Za-z0-9_]/g, "") || "Helper";
+    return `class ${cls} {\n    static String greet(String name) {\n        return "Hello, " + name + "!";\n    }\n}\n`;
+  }
+  if (lower.endsWith(".js") || lower.endsWith(".ts")) {
+    return `// Import in main with: const ${base} = require("./${filename}");\nmodule.exports = {\n  add: (a, b) => a + b,\n};\n`;
+  }
+  if (lower.endsWith(".json")) {
+    return `{\n  "name": "ZestBench",\n  "items": [10, 20, 30]\n}\n`;
+  }
+  if (lower.endsWith(".csv")) {
+    return `name,score\nAlice,95\nBob,88\n`;
+  }
+  return `Hello from ${filename}!\n`;
+}
 
 type RunOutput = {
   stdout: string;
@@ -73,7 +141,7 @@ function formatArg(arg: unknown): string {
   }
 }
 
-async function runBrowserJs(code: string): Promise<RunOutput> {
+async function runBrowserJs(code: string, extraFiles: CompilerFile[] = []): Promise<RunOutput> {
   const logs: string[] = [];
   const errs: string[] = [];
   const started = performance.now();
@@ -103,12 +171,49 @@ async function runBrowserJs(code: string): Promise<RunOutput> {
     },
   };
 
+  const fileLookup = new Map<string, string>();
+  for (const f of extraFiles) {
+    fileLookup.set(f.name, f.content);
+    fileLookup.set(`./${f.name}`, f.content);
+    if (f.name.endsWith(".js")) {
+      fileLookup.set(f.name.slice(0, -3), f.content);
+      fileLookup.set(`./${f.name.slice(0, -3)}`, f.content);
+    }
+  }
+
+  const readFile = (name: string): string => {
+    const content = fileLookup.get(name) ?? fileLookup.get(name.replace(/^\.\//, ""));
+    if (content === undefined) throw new Error(`File not found: ${name}`);
+    return content;
+  };
+
+  const localRequire = (modPath: string): unknown => {
+    const content = readFile(modPath);
+    if (modPath.endsWith(".json")) {
+      return JSON.parse(content) as unknown;
+    }
+    const mod: { exports: unknown } = { exports: {} };
+    const modFn = new Function("module", "exports", "console", "require", "readFile", content) as (
+      m: { exports: unknown },
+      e: unknown,
+      c: typeof mockConsole,
+      r: (p: string) => unknown,
+      rf: (n: string) => string,
+    ) => void;
+    modFn(mod, mod.exports, mockConsole, localRequire, readFile);
+    return mod.exports;
+  };
+
   try {
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor as new (
       ...args: string[]
-    ) => (c: typeof mockConsole) => Promise<unknown>;
-    const fn = new AsyncFunction("console", code);
-    const result = await fn(mockConsole);
+    ) => (
+      c: typeof mockConsole,
+      r: (p: string) => unknown,
+      rf: (n: string) => string,
+    ) => Promise<unknown>;
+    const fn = new AsyncFunction("console", "require", "readFile", code);
+    const result = await fn(mockConsole, localRequire, readFile);
     if (result !== undefined && logs.length === 0) {
       logs.push(formatArg(result));
     }
@@ -140,9 +245,14 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const stdinRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const newFileInputRef = useRef<HTMLInputElement>(null);
   const nextEntryIdRef = useRef(1);
 
   const [code, setCode] = useState(spec?.examples[0]?.code ?? "");
+  const [extraFiles, setExtraFiles] = useState<CompilerFile[]>([]);
+  const [activeFile, setActiveFile] = useState(spec?.filename ?? "main");
+  const [addingFile, setAddingFile] = useState(false);
+  const [newFileName, setNewFileName] = useState("");
   // presetStdin is populated from examples / shared links / classic stdin box; cleared when user chooses interactive prompting
   const [presetStdin, setPresetStdin] = useState(spec?.examples[0]?.stdin ?? "");
   // lastStdin remembers the most recent stdin used (for Share links and Visualize)
@@ -166,6 +276,30 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
 
   const canVisualize = spec ? VISUALIZABLE_SLUGS.has(spec.slug) : false;
   const stdinAnalysis = useMemo(() => analyzeStdinNeeds(code), [code]);
+
+  const activeContent = useMemo(() => {
+    if (!spec || activeFile === spec.filename) return code;
+    return extraFiles.find((f) => f.name === activeFile)?.content ?? code;
+  }, [spec, activeFile, code, extraFiles]);
+
+  const updateActiveContent = useCallback(
+    (next: string) => {
+      if (!spec || activeFile === spec.filename) {
+        setCode(next);
+        if (spec && activeExample >= 0 && presetStdin) {
+          const ex = spec.examples[activeExample];
+          if (ex?.stdin && presetStdin === ex.stdin && analyzeStdinNeeds(next).insideLoop) {
+            setPresetStdin("");
+          }
+        }
+        return;
+      }
+      setExtraFiles((prev) =>
+        prev.map((f) => (f.name === activeFile ? { ...f, content: next } : f)),
+      );
+    },
+    [spec, activeFile, activeExample, presetStdin],
+  );
 
   // Restore saved panel preference (Terminal vs Classic Output + Stdin) after mount
   useEffect(() => {
@@ -209,12 +343,45 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     setInputSession(null);
     setHistory([]);
     setShowHistory(false);
+    setActiveFile(spec.filename);
+    setAddingFile(false);
+    setNewFileName("");
+
+    const sanitizeExtraFiles = (raw: unknown): CompilerFile[] => {
+      if (!Array.isArray(raw)) return [];
+      const seen = new Set<string>([spec.filename.toLowerCase()]);
+      const valid: CompilerFile[] = [];
+      for (const item of raw) {
+        if (!item || typeof item !== "object") continue;
+        const name = typeof (item as { name?: unknown }).name === "string"
+          ? (item as { name: string }).name.trim()
+          : "";
+        const content = typeof (item as { content?: unknown }).content === "string"
+          ? (item as { content: string }).content
+          : "";
+        if (!SAFE_FILENAME_RE.test(name) || name.includes("..") || name.startsWith(".")) continue;
+        if (seen.has(name.toLowerCase())) continue;
+        seen.add(name.toLowerCase());
+        valid.push({ name, content });
+        if (valid.length >= MAX_EXTRA_FILES) break;
+      }
+      return valid;
+    };
 
     const shared = readShareFromHash();
     if (shared && typeof shared.code === "string") {
       setCode(shared.code);
       setPresetStdin(shared.stdin ?? "");
       setLastStdin(shared.stdin ?? "");
+      if (shared.files) {
+        try {
+          setExtraFiles(sanitizeExtraFiles(JSON.parse(shared.files)));
+        } catch {
+          setExtraFiles([]);
+        }
+      } else {
+        setExtraFiles([]);
+      }
       setActiveExample(-1);
       setHydrated(true);
       return;
@@ -223,11 +390,16 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     try {
       const saved = window.localStorage.getItem(`zb:compiler:${spec.slug}`);
       if (saved) {
-        const parsed = JSON.parse(saved) as { code?: string; stdin?: string };
+        const parsed = JSON.parse(saved) as {
+          code?: string;
+          stdin?: string;
+          extraFiles?: CompilerFile[];
+        };
         if (typeof parsed.code === "string" && parsed.code.trim()) {
           setCode(parsed.code);
           setPresetStdin(parsed.stdin ?? "");
           setLastStdin(parsed.stdin ?? "");
+          setExtraFiles(sanitizeExtraFiles(parsed.extraFiles));
           setActiveExample(-1);
           setHydrated(true);
           return;
@@ -239,6 +411,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
 
     const starterStdin = spec.examples[0]?.stdin ?? "";
     setCode(spec.examples[0]?.code ?? "");
+    setExtraFiles([]);
     setPresetStdin(starterStdin);
     setLastStdin(starterStdin);
     setActiveExample(0);
@@ -252,29 +425,39 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       try {
         window.localStorage.setItem(
           `zb:compiler:${spec.slug}`,
-          JSON.stringify({ code, stdin: presetStdin }),
+          JSON.stringify({ code, stdin: presetStdin, extraFiles }),
         );
       } catch {
         // ignore quota errors
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [spec, hydrated, code, presetStdin]);
+  }, [spec, hydrated, code, presetStdin, extraFiles]);
+
+  // Focus inline filename input when opening "+ New File"
+  useEffect(() => {
+    if (addingFile) {
+      requestAnimationFrame(() => {
+        newFileInputRef.current?.focus();
+        newFileInputRef.current?.select();
+      });
+    }
+  }, [addingFile]);
 
   // Escape exits fullscreen (unless an inline terminal input session is handling Esc)
   useEffect(() => {
     if (!fullscreen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !inputSession) setFullscreen(false);
+      if (e.key === "Escape" && !inputSession && !addingFile) setFullscreen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [fullscreen, inputSession]);
+  }, [fullscreen, inputSession, addingFile]);
 
   const lineNumbers = useMemo(() => {
-    const count = Math.max(1, code.split("\n").length);
+    const count = Math.max(1, activeContent.split("\n").length);
     return Array.from({ length: count }, (_, i) => i + 1);
-  }, [code]);
+  }, [activeContent]);
 
   const pushHistory = useCallback((runCode: string, runStdin: string, runOut: RunOutput) => {
     const now = new Date().toLocaleTimeString([], {
@@ -326,12 +509,17 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       try {
         let result: RunOutput;
         if (spec.supportsBrowserSandbox && jsRuntime === "browser") {
-          result = await runBrowserJs(code);
+          result = await runBrowserJs(code, extraFiles);
         } else {
           const res = await fetch("/api/compile", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ slug: spec.slug, code, stdin: effectiveStdin }),
+            body: JSON.stringify({
+              slug: spec.slug,
+              code,
+              stdin: effectiveStdin,
+              ...(extraFiles.length > 0 ? { files: extraFiles } : {}),
+            }),
           });
           const data = (await res.json()) as RunOutput & { error?: string };
           if (!res.ok) {
@@ -431,7 +619,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
         setRunning(false);
       }
     },
-    [spec, running, visualizing, jsRuntime, code, stdinAnalysis, pushHistory, appendEntries],
+    [spec, running, visualizing, jsRuntime, code, extraFiles, stdinAnalysis, pushHistory, appendEntries],
   );
 
   const startInteractiveInput = useCallback(
@@ -679,6 +867,9 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       if (!ex) return;
       setActiveExample(index);
       setCode(ex.code);
+      setExtraFiles([]);
+      setActiveFile(spec.filename);
+      setAddingFile(false);
       setPresetStdin(ex.stdin ?? "");
       setLastStdin(ex.stdin ?? "");
       setOutput(null);
@@ -792,20 +983,39 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       }
 
       if (lower === "ls" || lower === "dir") {
-        const bytes = new Blob([code]).size;
-        const lineCount = code.split("\n").length;
+        const allFiles: Array<{ name: string; text: string }> = [
+          { name: spec.filename, text: code },
+          ...extraFiles.map((f) => ({ name: f.name, text: f.content })),
+        ];
+        const listing = allFiles
+          .map((f) => {
+            const bytes = new Blob([f.text]).size;
+            const lineCount = f.text.split("\n").length;
+            return `${f.name.padEnd(18, " ")} (${lineCount} lines, ${bytes} bytes)`;
+          })
+          .join("\n");
         appendEntries([
           { kind: "command", promptTag, text: cmd },
-          {
-            kind: "system",
-            text: `${spec.filename}    (${lineCount} lines, ${bytes} bytes)`,
-          },
+          { kind: "system", text: listing },
         ]);
         return;
       }
 
       if (lower === "cat" || lower.startsWith("cat ")) {
-        const numbered = code
+        const targetName = cmd.slice(3).trim();
+        let targetText: string | null = code;
+        if (targetName && targetName !== spec.filename) {
+          const found = extraFiles.find((f) => f.name === targetName);
+          targetText = found ? found.content : null;
+        }
+        if (targetText === null) {
+          appendEntries([
+            { kind: "command", promptTag, text: cmd },
+            { kind: "system", text: `cat: ${targetName}: No such file in workspace` },
+          ]);
+          return;
+        }
+        const numbered = targetText
           .split("\n")
           .map((l, idx) => `${String(idx + 1).padStart(3, " ")} | ${l}`)
           .join("\n");
@@ -858,6 +1068,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     [
       spec,
       code,
+      extraFiles,
       canVisualize,
       appendEntries,
       executeRun,
@@ -869,7 +1080,11 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   );
 
   const handleShare = async () => {
-    const shareUrl = buildShareUrl({ code, stdin: presetStdin || lastStdin });
+    const payload: Record<string, string> = { code, stdin: presetStdin || lastStdin };
+    if (extraFiles.length > 0) {
+      payload.files = JSON.stringify(extraFiles);
+    }
+    const shareUrl = buildShareUrl(payload);
     if (!shareUrl) return;
     if (typeof window !== "undefined") {
       window.history.replaceState(null, "", shareUrl);
@@ -878,21 +1093,93 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
     toast(ok ? "Shareable code link copied!" : "Updated URL hash — copy from address bar");
   };
 
+  const handleAddFile = (rawName: string) => {
+    if (!spec) return;
+    const trimmed = rawName.trim();
+    if (!trimmed) {
+      toast("Enter a filename (e.g. helper.h or data.txt)");
+      return;
+    }
+    if (!SAFE_FILENAME_RE.test(trimmed) || trimmed.includes("..") || trimmed.startsWith(".")) {
+      toast("Use letters, numbers, dots, hyphens, or underscores only");
+      return;
+    }
+    if (
+      trimmed.toLowerCase() === spec.filename.toLowerCase() ||
+      extraFiles.some((f) => f.name.toLowerCase() === trimmed.toLowerCase())
+    ) {
+      toast(`File "${trimmed}" already exists`);
+      return;
+    }
+    if (extraFiles.length >= MAX_EXTRA_FILES) {
+      toast(`Maximum ${MAX_EXTRA_FILES} extra files allowed`);
+      return;
+    }
+    const starter = getStarterFileContent(trimmed);
+    setExtraFiles((prev) => [...prev, { name: trimmed, content: starter }]);
+    setActiveFile(trimmed);
+    setAddingFile(false);
+    setNewFileName("");
+    toast(`Added ${trimmed}`);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
+  const handleDeleteFile = (name: string) => {
+    if (!spec) return;
+    setExtraFiles((prev) => prev.filter((f) => f.name !== name));
+    if (activeFile === name) {
+      setActiveFile(spec.filename);
+    }
+    toast(`Removed ${name}`);
+  };
+
   const handleFileUpload = (file: File | undefined) => {
-    if (!file) return;
+    if (!file || !spec) return;
     if (file.size > 200_000) {
       toast("File is larger than 200 KB");
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setCode(reader.result);
-        setPresetStdin("");
-        setTrace(null);
-        setActiveExample(-1);
-        toast(`Loaded ${file.name}`);
+      if (typeof reader.result !== "string") return;
+      const content = reader.result;
+      const cleanName = file.name.trim().replace(/[^A-Za-z0-9_.-]/g, "_");
+      const isCompanionFile =
+        cleanName.toLowerCase() !== spec.filename.toLowerCase() &&
+        /\.(?:h|hpp|txt|csv|json)$/i.test(cleanName);
+
+      if (activeFile !== spec.filename) {
+        updateActiveContent(content);
+        toast(`Loaded into ${activeFile}`);
+        return;
       }
+
+      if (isCompanionFile && SAFE_FILENAME_RE.test(cleanName) && !cleanName.startsWith(".")) {
+        const exists = extraFiles.some((f) => f.name.toLowerCase() === cleanName.toLowerCase());
+        if (exists) {
+          setExtraFiles((prev) =>
+            prev.map((f) => (f.name.toLowerCase() === cleanName.toLowerCase() ? { ...f, content } : f)),
+          );
+          setActiveFile(
+            extraFiles.find((f) => f.name.toLowerCase() === cleanName.toLowerCase())?.name ??
+              cleanName,
+          );
+          toast(`Updated ${cleanName}`);
+          return;
+        }
+        if (extraFiles.length < MAX_EXTRA_FILES) {
+          setExtraFiles((prev) => [...prev, { name: cleanName, content }]);
+          setActiveFile(cleanName);
+          toast(`Added ${cleanName} to workspace`);
+          return;
+        }
+      }
+
+      setCode(content);
+      setPresetStdin("");
+      setTrace(null);
+      setActiveExample(-1);
+      toast(`Loaded ${file.name}`);
     };
     reader.readAsText(file);
   };
@@ -906,13 +1193,32 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
   }
 
   const handleFormat = () => {
-    const formatted = formatCompilerCode(code, spec.id);
-    if (formatted === code) {
+    const lowerFile = activeFile.toLowerCase();
+    if (lowerFile.endsWith(".txt") || lowerFile.endsWith(".csv")) {
+      toast("Plain text & CSV files do not need code formatting");
+      return;
+    }
+    if (lowerFile.endsWith(".json")) {
+      try {
+        const pretty = `${JSON.stringify(JSON.parse(activeContent), null, 2)}\n`;
+        if (pretty === activeContent) {
+          toast("JSON is already formatted");
+          return;
+        }
+        updateActiveContent(pretty);
+        toast(`Formatted ${activeFile}`);
+      } catch {
+        toast("Invalid JSON — fix syntax before formatting");
+      }
+      return;
+    }
+    const formatted = formatCompilerCode(activeContent, spec.id);
+    if (formatted === activeContent) {
       toast("Code is already cleanly formatted");
       return;
     }
-    setCode(formatted);
-    toast(`Formatted ${spec.filename}`);
+    updateActiveContent(formatted);
+    toast(`Formatted ${activeFile}`);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -932,8 +1238,8 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
       const start = target.selectionStart;
       const end = target.selectionEnd;
       const indent = "    ";
-      const next = code.slice(0, start) + indent + code.slice(end);
-      setCode(next);
+      const next = activeContent.slice(0, start) + indent + activeContent.slice(end);
+      updateActiveContent(next);
       requestAnimationFrame(() => {
         target.selectionStart = target.selectionEnd = start + indent.length;
       });
@@ -1085,7 +1391,7 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".py,.js,.ts,.c,.cpp,.h,.java,.cs,.php,.go,.rs,.swift,.kt,.rb,.r,.R,.scala,.dart,.txt"
+              accept=".py,.js,.ts,.c,.cpp,.cc,.cxx,.h,.hpp,.java,.cs,.php,.go,.rs,.swift,.kt,.rb,.r,.R,.scala,.dart,.txt,.csv,.json"
               className="hidden"
               onChange={(e) => {
                 handleFileUpload(e.target.files?.[0]);
@@ -1093,17 +1399,17 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               }}
             />
 
-            <CopyButton text={code} label="Copy" />
+            <CopyButton text={activeContent} label="Copy" />
 
             <button
               type="button"
               className="icon-btn h-8 w-8"
               onClick={() => {
-                downloadText(code, spec.filename, "text/plain");
-                toast(`Downloaded ${spec.filename}`);
+                downloadText(activeContent, activeFile, "text/plain");
+                toast(`Downloaded ${activeFile}`);
               }}
-              title={`Download ${spec.filename}`}
-              aria-label={`Download ${spec.filename}`}
+              title={`Download ${activeFile}`}
+              aria-label={`Download ${activeFile}`}
             >
               <Download className="h-3.5 w-3.5" />
             </button>
@@ -1292,59 +1598,210 @@ export function CodeCompilerTool({ slug }: { slug: string }) {
               fullscreen && "min-h-0 flex-1",
             )}
           >
-            {/* Code Editor */}
+            {/* Code Editor + Multi-File Tab Bar */}
             <div
               className={cn(
-                "relative flex min-h-[430px] min-w-0 border-b border-line lg:border-b-0 lg:border-r",
+                "flex min-w-0 flex-col border-b border-line lg:border-b-0 lg:border-r",
                 editorDark ? "bg-[#0f1117] text-zinc-100" : "bg-white text-zinc-900",
-                fullscreen && "min-h-0 overflow-auto",
+                fullscreen && "min-h-0",
               )}
             >
-              {/* Line gutter */}
+              {/* Workspace File Tabs */}
               <div
-                aria-hidden="true"
                 className={cn(
-                  "select-none border-r px-3 py-4 text-right font-mono leading-[1.6]",
+                  "flex flex-wrap items-center gap-1 border-b px-2.5 py-1.5 font-mono text-[11.5px]",
                   editorDark
-                    ? "border-zinc-800 bg-[#0b0d12] text-zinc-500"
-                    : "border-zinc-200 bg-zinc-50 text-zinc-400",
+                    ? "border-zinc-800/90 bg-[#0b0d12] text-zinc-400"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-600",
                 )}
-                style={{ fontSize }}
               >
-                {lineNumbers.map((num) => (
-                  <div key={num}>{num}</div>
-                ))}
+                {/* Main entry file tab */}
+                <button
+                  type="button"
+                  onClick={() => setActiveFile(spec.filename)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-semibold transition",
+                    activeFile === spec.filename
+                      ? editorDark
+                        ? "border-brand-500/50 bg-[#151822] text-zinc-100 shadow-sm"
+                        : "border-brand-500/50 bg-white text-zinc-900 shadow-sm"
+                      : editorDark
+                        ? "border-transparent hover:bg-zinc-800/60 hover:text-zinc-200"
+                        : "border-transparent hover:bg-zinc-200/70 hover:text-zinc-900",
+                  )}
+                >
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: spec.accent[0] }}
+                  />
+                  {spec.filename}
+                </button>
+
+                {/* Added extra file tabs */}
+                {extraFiles.map((f) => {
+                  const isActive = activeFile === f.name;
+                  return (
+                    <div
+                      key={f.name}
+                      className={cn(
+                        "inline-flex items-center rounded-md border transition",
+                        isActive
+                          ? editorDark
+                            ? "border-brand-500/50 bg-[#151822] text-zinc-100 shadow-sm"
+                            : "border-brand-500/50 bg-white text-zinc-900 shadow-sm"
+                          : editorDark
+                            ? "border-transparent hover:bg-zinc-800/60 hover:text-zinc-200"
+                            : "border-transparent hover:bg-zinc-200/70 hover:text-zinc-900",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setActiveFile(f.name)}
+                        className="inline-flex items-center gap-1.5 py-1 pl-2.5 pr-1 font-semibold"
+                      >
+                        <FileCode2 className="h-3 w-3 text-brand-400" />
+                        {f.name}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteFile(f.name)}
+                        title={`Remove ${f.name}`}
+                        aria-label={`Remove ${f.name}`}
+                        className={cn(
+                          "mr-1 rounded p-0.5 transition",
+                          editorDark
+                            ? "text-zinc-500 hover:bg-zinc-700 hover:text-zinc-100"
+                            : "text-zinc-400 hover:bg-zinc-200 hover:text-zinc-800",
+                        )}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {/* Inline "+ New File" creator */}
+                {addingFile ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleAddFile(newFileName);
+                    }}
+                    className="inline-flex items-center gap-1"
+                  >
+                    <input
+                      ref={newFileInputRef}
+                      type="text"
+                      value={newFileName}
+                      onChange={(e) => setNewFileName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          e.preventDefault();
+                          setAddingFile(false);
+                          setNewFileName("");
+                        }
+                      }}
+                      placeholder="helper.h / data.txt"
+                      aria-label="New filename"
+                      spellCheck={false}
+                      autoCapitalize="off"
+                      className={cn(
+                        "h-6 w-36 rounded-md border px-2 font-mono text-[11.5px] outline-none",
+                        editorDark
+                          ? "border-brand-500/60 bg-[#151822] text-zinc-100 placeholder:text-zinc-500"
+                          : "border-brand-500/60 bg-white text-zinc-900 placeholder:text-zinc-400",
+                      )}
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-md bg-brand-600 px-2 py-0.5 font-sans text-[10.5px] font-bold text-white transition hover:bg-brand-700"
+                    >
+                      Add
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddingFile(false);
+                        setNewFileName("");
+                      }}
+                      className={cn(
+                        "rounded-md px-1.5 py-0.5 font-sans text-[10.5px] font-semibold transition",
+                        editorDark
+                          ? "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                          : "text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800",
+                      )}
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                ) : extraFiles.length < MAX_EXTRA_FILES ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const existing = new Set([
+                        spec.filename.toLowerCase(),
+                        ...extraFiles.map((f) => f.name.toLowerCase()),
+                      ]);
+                      setNewFileName(suggestNextFilename(spec.id, existing));
+                      setAddingFile(true);
+                    }}
+                    title="Add a new header, source, or data file to this workspace"
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md border border-dashed px-2 py-1 font-sans text-[11px] font-semibold transition",
+                      editorDark
+                        ? "border-zinc-700 text-zinc-400 hover:border-brand-500/60 hover:bg-brand-500/10 hover:text-brand-300"
+                        : "border-zinc-300 text-zinc-500 hover:border-brand-500/60 hover:bg-brand-50 hover:text-brand-700",
+                    )}
+                  >
+                    <Plus className="h-3 w-3" /> Add File
+                  </button>
+                ) : null}
               </div>
 
-              <textarea
-                ref={textareaRef}
-                value={code}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setCode(next);
-                  if (activeExample >= 0 && presetStdin) {
-                    const ex = spec.examples[activeExample];
-                    if (ex?.stdin && presetStdin === ex.stdin && analyzeStdinNeeds(next).insideLoop) {
-                      setPresetStdin("");
-                    }
-                  }
-                }}
-                onKeyDown={handleKeyDown}
-                spellCheck={false}
-                autoCapitalize="off"
-                autoCorrect="off"
-                rows={lineNumbers.length}
-                wrap="off"
-                aria-label={`${spec.name} source code editor`}
+              {/* Editor Surface */}
+              <div
                 className={cn(
-                  "w-full flex-1 resize-none overflow-x-auto overflow-y-hidden border-0 bg-transparent p-4 font-mono leading-[1.6] !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0",
-                  editorDark
-                    ? "text-zinc-100 placeholder:text-zinc-600"
-                    : "text-zinc-900 placeholder:text-zinc-400",
+                  "relative flex min-h-[400px] min-w-0 flex-1",
+                  fullscreen && "min-h-0 overflow-auto",
                 )}
-                style={{ fontSize, minHeight: fullscreen ? "100%" : 430 }}
-                placeholder={`Write your ${spec.shortName} code here...`}
-              />
+              >
+                {/* Line gutter */}
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    "select-none border-r px-3 py-4 text-right font-mono leading-[1.6]",
+                    editorDark
+                      ? "border-zinc-800 bg-[#0b0d12] text-zinc-500"
+                      : "border-zinc-200 bg-zinc-50 text-zinc-400",
+                  )}
+                  style={{ fontSize }}
+                >
+                  {lineNumbers.map((num) => (
+                    <div key={num}>{num}</div>
+                  ))}
+                </div>
+
+                <textarea
+                  ref={textareaRef}
+                  value={activeContent}
+                  onChange={(e) => updateActiveContent(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  rows={lineNumbers.length}
+                  wrap="off"
+                  aria-label={`${spec.name} ${activeFile} editor`}
+                  className={cn(
+                    "w-full flex-1 resize-none overflow-x-auto overflow-y-hidden border-0 bg-transparent p-4 font-mono leading-[1.6] !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0",
+                    editorDark
+                      ? "text-zinc-100 placeholder:text-zinc-600"
+                      : "text-zinc-900 placeholder:text-zinc-400",
+                  )}
+                  style={{ fontSize, minHeight: fullscreen ? "100%" : 400 }}
+                  placeholder={`Write your ${activeFile} content here...`}
+                />
+              </div>
             </div>
 
             {/* Right Panel: Interactive Terminal OR Classic Output + Stdin */}

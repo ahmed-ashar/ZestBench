@@ -6,6 +6,11 @@ export type ExecutionEngineName =
   | "Codapi"
   | "Wandbox";
 
+export type CompilerFile = {
+  name: string;
+  content: string;
+};
+
 export type ExecutionResult = {
   stdout: string;
   stderr: string;
@@ -60,10 +65,30 @@ function formatProviderError(err: unknown, providerLabel: string): string {
   return `${providerLabel} unavailable`;
 }
 
+function getGodboltExtraSourceArgs(langId: string, files: CompilerFile[]): string {
+  const extByLang: Record<string, RegExp> = {
+    cpp: /\.(?:cpp|cc|cxx)$/i,
+    c: /\.c$/i,
+    java: /\.java$/i,
+    go: /\.go$/i,
+    csharp: /\.cs$/i,
+    kotlin: /\.kt$/i,
+    swift: /\.swift$/i,
+    scala: /\.scala$/i,
+  };
+  const re = extByLang[langId];
+  if (!re) return "";
+  return files
+    .filter((f) => re.test(f.name))
+    .map((f) => f.name)
+    .join(" ");
+}
+
 async function runGodbolt(
   spec: CompilerSpec,
   code: string,
   stdin: string,
+  files: CompilerFile[] = [],
 ): Promise<ExecutionResult> {
   const compilerId = spec.godboltCompiler;
   if (!compilerId) throw new Error("Godbolt compiler not configured");
@@ -74,6 +99,15 @@ async function runGodbolt(
     spec.id === "java"
       ? code.replace(/\bpublic\s+(class|interface|enum|record)\s+([A-Za-z_]\w*)/g, "$1 $2")
       : code;
+
+  const godboltFiles = files.map((f) => ({
+    filename: f.name,
+    contents:
+      spec.id === "java" && /\.java$/i.test(f.name)
+        ? f.content.replace(/\bpublic\s+(class|interface|enum|record)\s+([A-Za-z_]\w*)/g, "$1 $2")
+        : f.content,
+  }));
+  const extraUserArgs = getGodboltExtraSourceArgs(spec.id, files);
 
   const started = Date.now();
   const controller = new AbortController();
@@ -94,7 +128,9 @@ async function runGodbolt(
         },
         body: JSON.stringify({
           source: preparedSource,
+          ...(godboltFiles.length > 0 ? { files: godboltFiles } : {}),
           options: {
+            ...(extraUserArgs ? { userArguments: extraUserArgs } : {}),
             compilerOptions: { executorRequest: true },
             executeParameters: { args: [], stdin },
             filters: { execute: true },
@@ -230,11 +266,19 @@ async function runJudge0(
   }
 }
 
-async function runCodapi(spec: CompilerSpec, code: string): Promise<ExecutionResult> {
+async function runCodapi(
+  spec: CompilerSpec,
+  code: string,
+  files: CompilerFile[] = [],
+): Promise<ExecutionResult> {
   if (!spec.codapiSandbox) throw new Error("Codapi sandbox not configured");
   const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12_000);
+  const fileMap: Record<string, string> = { "": code };
+  for (const f of files) {
+    fileMap[f.name] = f.content;
+  }
   try {
     const res = await fetch("https://api.codapi.org/v1/exec", {
       method: "POST",
@@ -242,7 +286,7 @@ async function runCodapi(spec: CompilerSpec, code: string): Promise<ExecutionRes
       body: JSON.stringify({
         sandbox: spec.codapiSandbox,
         command: "run",
-        files: { "": code },
+        files: fileMap,
       }),
       signal: controller.signal,
       cache: "no-store",
@@ -288,6 +332,7 @@ async function runWandbox(
   spec: CompilerSpec,
   code: string,
   stdin: string,
+  files: CompilerFile[] = [],
 ): Promise<ExecutionResult> {
   if (!spec.wandboxCompiler) throw new Error("Wandbox compiler not configured");
   const started = Date.now();
@@ -301,6 +346,9 @@ async function runWandbox(
         body: JSON.stringify({
           compiler: spec.wandboxCompiler,
           code,
+          ...(files.length > 0
+            ? { codes: files.map((f) => ({ file: f.name, code: f.content })) }
+            : {}),
           stdin,
         }),
         signal: controller.signal,
@@ -356,13 +404,15 @@ export async function executeCompilerCode(
   spec: CompilerSpec,
   code: string,
   stdin: string,
+  files: CompilerFile[] = [],
 ): Promise<ExecutionResult> {
   const hasStdin = stdin.trim().length > 0;
+  const hasExtraFiles = files.length > 0;
   const candidates: ProviderId[] = [];
 
-  // Prefer Compiler Explorer first (fast, reliable, full stdin + diagnostics).
-  // For Go without stdin, Codapi is faster than Godbolt's gc sandbox.
-  if (spec.id === "go" && !hasStdin && spec.codapiSandbox) {
+  // Prefer Compiler Explorer first (fast, reliable, full stdin + multi-file + diagnostics).
+  // For Go without stdin/extra files, Codapi is faster than Godbolt's gc sandbox.
+  if (spec.id === "go" && !hasStdin && !hasExtraFiles && spec.codapiSandbox) {
     candidates.push("codapi");
   }
   if (spec.godboltCompiler) {
@@ -371,10 +421,13 @@ export async function executeCompilerCode(
   if (!hasStdin && spec.codapiSandbox && !candidates.includes("codapi")) {
     candidates.push("codapi");
   }
+  if (hasExtraFiles && spec.wandboxCompiler) {
+    candidates.push("wandbox");
+  }
   if (spec.judge0Id) {
     candidates.push("judge0");
   }
-  if (spec.wandboxCompiler) {
+  if (spec.wandboxCompiler && !candidates.includes("wandbox")) {
     candidates.push("wandbox");
   }
   // If user provided stdin, still keep Codapi as absolute last resort if all stdin-capable engines are down.
@@ -394,13 +447,13 @@ export async function executeCompilerCode(
     try {
       let result: ExecutionResult;
       if (id === "godbolt") {
-        result = await runGodbolt(spec, code, stdin);
+        result = await runGodbolt(spec, code, stdin, files);
       } else if (id === "judge0") {
         result = await runJudge0(spec, code, stdin);
       } else if (id === "codapi") {
-        result = await runCodapi(spec, code);
+        result = await runCodapi(spec, code, files);
       } else {
-        result = await runWandbox(spec, code, stdin);
+        result = await runWandbox(spec, code, stdin, files);
       }
       markHealthy(id);
       return result;
